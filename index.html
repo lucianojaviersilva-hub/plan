@@ -315,6 +315,7 @@ dialog#pdlg{width:min(1000px,calc(100vw - 32px))}
   </form>
 </dialog>
 
+<dialog id="cdlg"><h2 id="cdlgT"></h2><p class="sub" id="cdlgM"></p><div class="acts"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancelar</button><button type="button" class="btn pri" id="cdlgOk" style="background:#c0392b;border-color:#c0392b">Eliminar</button></div></dialog>
 <dialog id="pdlg"><div id="pdlgB"></div></dialog>
 <dialog id="log">
   <form id="logF" method="dialog">
@@ -461,6 +462,11 @@ function pintarPed(){
   h+='<div class="acts">'+(ed?'<button type="button" class="btn" data-pa="borrar">Eliminar pedido</button>':'')+'<button type="button" class="btn pri" data-pa="cerrar">Cerrar</button></div>';
   box.innerHTML=h;if(S.pedPdf)pintarPdf();
 }
+function confirmarBorrarPed(id){var p=pedPorId(id);if(!p)return;var n=tareasPed(p).length;
+  $("cdlgT").textContent="¿Eliminar el pedido "+p.cliente+" · "+p.ref+"?";
+  $("cdlgM").textContent=n?"Sus "+n+" tareas no se borran: quedan en el calendario, sin pedido. La lista de módulos del pedido se pierde.":"El pedido no tiene tareas.";
+  $("cdlgOk").onclick=function(){var b=this;b.disabled=true;api("borrarPedido",{id:id}).then(function(){$("cdlg").close();if($("pdlg").open)$("pdlg").close();toast("Pedido eliminado")},function(er){$("cdlgM").textContent=er&&er.message?er.message:"No se pudo eliminar."}).then(function(){b.disabled=false})};
+  $("cdlg").showModal()}
 function datosPed(){return{cliente:$("pCli").value,ref:$("pRef").value.trim(),nota:$("pNota").value.trim()}}
 function pedAccion(a,el){
   var p=pedPorId(S.pedAbierto),err=function(m){var e=$("pErr");if(e)e.textContent=m;else toast(m)},fail=function(er){err(er&&er.message?er.message:er&&er.code==="invalid_argument"?"No tenés permiso para modificar pedidos.":"No se pudo. Probá de nuevo.")};
@@ -469,8 +475,7 @@ function pedAccion(a,el){
     var dup=pedMatch(d.cliente,d.ref);if(dup&&(!p||dup.id!==p.id))return err("Ya existe ese pedido: "+dup.cliente+" · "+dup.ref);
     el.disabled=true;var antes={};(S.pedidos||[]).forEach(function(x){antes[x.id]=1});
     api("pedido",{id:p?p.id:"",p:d}).then(function(){if(!p){var n=(S.pedidos||[]).filter(function(x){return!antes[x.id]})[0];S.pedAbierto=n?n.id:""}pintarPed();toast(p?"Pedido guardado":"Pedido creado con la tarea de Diseño")},fail).then(function(){el.disabled=false});return}
-  if(a==="borrar"){if(!S.pedBorrar){S.pedBorrar=true;el.textContent="Confirmar: eliminar pedido";return}S.pedBorrar=false;
-    api("borrarPedido",{id:p.id}).then(function(){$("pdlg").close();toast("Pedido eliminado (sus tareas siguen en el calendario)")},fail);return}
+  if(a==="borrar"){confirmarBorrarPed(p.id);return}
   if(a==="tarea"){$("pdlg").close();openTask({tipo:"prod",cliente:p.cliente,ref:p.ref,pedido:p.id,desde:"",hasta:"",sector:""},true);return}
   if(a==="inst"){$("pdlg").close();var hoy=iso(new Date());openTask({tipo:"inst",cliente:p.cliente,ref:p.ref,pedido:p.id,desde:hoy,hasta:hoy},true);return}
   if(a==="buscar"){var box=$("pPdf");box.innerHTML='<p class="sub">Buscando en la carpeta del pedido…</p>';
@@ -535,10 +540,10 @@ function renderPed(){
   var ps=(S.pedidos||[]).filter(function(p){return!S.cli||norm(p.cliente)===S.cli}).map(function(p){var e=entregaPed(p),ts=tareasPed(p);return{p:p,e:e,ts:ts,r:resumenPed(p),sp:ts.filter(function(t){return!t.desde&&!t.hecho}).length,dis:ts.filter(function(t){return t.sector==="diseno"})[0],k:e?e.desde:"9999"}});
   var lim=iso(addD(new Date(),-7)),act=ps.filter(function(x){return x.k>=lim}).sort(function(a,b){return a.k<b.k?-1:a.k>b.k?1:a.p.cliente.localeCompare(b.p.cliente)}),ant=ps.filter(function(x){return x.k<lim}).sort(function(a,b){return a.k<b.k?1:-1});
   function fila(x){var p=x.p,r=x.r,d=x.dis;
-    return'<tr data-pid="'+esc(p.id)+'"><td>'+esc(p.cliente)+'</td><td><b>'+esc(p.ref)+'</b>'+(p.nota?'<div class="sub" style="margin:0">'+esc(p.nota)+'</div>':'')+'</td><td>'+(x.e?esc(fechaR(x.e))+(x.e.conf?'':' <span class="sub" style="margin:0">tentativa</span>'):'<span class="pend">a definir</span>')+'</td><td>'+(d?(d.hecho?'<span class="ok-t">✓ Terminado</span>':d.desde?esc(fechaR(d)):'<b style="color:#c0392b">Sin programar</b>'):'<span class="pend">—</span>')+'</td><td>'+x.ts.filter(function(t){return t.tipo==="prod"}).length+(x.sp?' <span class="badge">'+x.sp+' sin fecha</span>':'')+'</td><td>'+(r.n?'<span class="prog"><i style="width:'+Math.round(100*r.h/r.n)+'%"></i></span>'+r.h+'/'+r.n+(r.a<r.n?' <span class="sub" style="margin:0">· '+(r.n-r.a)+' sin asignar</span>':''):'<span class="pend">sin PDF</span>')+'</td><td style="white-space:nowrap">'+(p.pdf?'<a href="https://drive.google.com/file/d/'+encodeURIComponent(p.pdf)+'/view" target="_blank" rel="noopener">PDF</a> ':'')+'<button class="btn sm">'+(puedePed()?'Abrir / editar':'Ver')+'</button></td></tr>'}
+    return'<tr data-pid="'+esc(p.id)+'"><td>'+esc(p.cliente)+'</td><td><b>'+esc(p.ref)+'</b>'+(p.nota?'<div class="sub" style="margin:0">'+esc(p.nota)+'</div>':'')+'</td><td>'+(x.e?esc(fechaR(x.e))+(x.e.conf?'':' <span class="sub" style="margin:0">tentativa</span>'):'<span class="pend">a definir</span>')+'</td><td>'+(d?(d.hecho?'<span class="ok-t">✓ Terminado</span>':d.desde?esc(fechaR(d)):'<b style="color:#c0392b">Sin programar</b>'):'<span class="pend">—</span>')+'</td><td>'+x.ts.filter(function(t){return t.tipo==="prod"}).length+(x.sp?' <span class="badge">'+x.sp+' sin fecha</span>':'')+'</td><td>'+(r.n?'<span class="prog"><i style="width:'+Math.round(100*r.h/r.n)+'%"></i></span>'+r.h+'/'+r.n+(r.a<r.n?' <span class="sub" style="margin:0">· '+(r.n-r.a)+' sin asignar</span>':''):'<span class="pend">sin PDF</span>')+'</td><td style="white-space:nowrap">'+(p.pdf?'<a href="https://drive.google.com/file/d/'+encodeURIComponent(p.pdf)+'/view" target="_blank" rel="noopener">PDF</a> ':'')+'<button class="btn sm" data-act="vped" data-pid="'+esc(p.id)+'">'+(puedePed()?'Ver / modificar':'Ver')+'</button>'+(puedePed()?' <button class="btn sm" data-act="eped" data-pid="'+esc(p.id)+'" style="color:#c0392b">Eliminar</button>':'')+'</td></tr>'}
   var head='<thead><tr><th>Cliente</th><th>Pedido</th><th>Entrega</th><th>Diseño</th><th>Tareas</th><th>Módulos</th><th></th></tr></thead>';
   var huer=[],vis={};(S.todas||[]).forEach(function(t){var k=ocKey(t.ref);if(!k||pedidoDe(t))return;var key=norm(cliente(t))+"|"+k;if(!vis[key]){vis[key]={cliente:cliente(t),ref:t.ref,ids:[]};huer.push(vis[key])}if(t.tipo==="inst")vis[key].ref=t.ref;vis[key].ids.push(t.id)});
-  g.innerHTML='<div><div class="pbar">'+(ed?'<button class="btn pri" data-act="nped">Nuevo pedido</button>':'')+(ed&&huer.length?'<button class="btn" data-act="importp">Crear '+huer.length+' pedidos con las OC que ya están en el calendario</button>':'')+'<span class="sub">'+(ed?'Tocá un pedido para ver sus tareas, leer el PDF, modificarlo o eliminarlo. ':'')+act.length+' pedidos en curso'+(ant.length?' · '+ant.length+' anteriores':'')+'</span></div>'+
+  g.innerHTML='<div><div class="pbar">'+(ed?'<button class="btn pri" data-act="nped">Nuevo pedido</button>':'')+(ed&&huer.length?'<button class="btn" data-act="importp">Crear '+huer.length+' pedidos con las OC que ya están en el calendario</button>':'')+'<span class="sub">'+(ed?'':'')+act.length+' pedidos en curso'+(ant.length?' · '+ant.length+' anteriores':'')+'</span></div>'+
     (act.length?'<table class="ptab">'+head+'<tbody>'+act.map(fila).join("")+'</tbody></table>':'<p style="padding:14px" class="sub">No hay pedidos en curso.'+(ed?' Creá uno con "Nuevo pedido".':'')+'</p>')+
     (ant.length?'<details style="padding:8px 10px"><summary class="sub" style="cursor:pointer">Pedidos con entrega anterior al '+dm(addD(new Date(),-7))+' ('+ant.length+')</summary><table class="ptab">'+head+'<tbody>'+ant.map(fila).join("")+'</tbody></table></details>':'')+'</div>';
   S.huerfanos=huer;
@@ -771,7 +776,7 @@ $("fModP").addEventListener("click",function(e){var b=e.target.closest("[data-m]
   ls.forEach(function(x,j){if(x.toLowerCase()===k)i=j});if(i>=0)ls.splice(i,1);else ls.push(m);$("fMod").value=ls.join(", ");pickerMods()});
 $("grid").addEventListener("click",function(e){
   var md=e.target.closest("[data-mod]");if(md){e.preventDefault();toggleMod(md.dataset.tid,md.dataset.mod);return}
-  var ac=e.target.closest("[data-act]");if(ac){var A=ac.dataset.act;if(A==="mxls")modExcel();else if(A==="mpdf")modPdf();else if(A==="nped")abrirPed("");else if(A==="importp"){ac.disabled=true;importarHuerfanos()}return}
+  var ac=e.target.closest("[data-act]");if(ac){var A=ac.dataset.act;if(A==="mxls")modExcel();else if(A==="mpdf")modPdf();else if(A==="nped")abrirPed("");else if(A==="vped")abrirPed(ac.dataset.pid);else if(A==="eped")confirmarBorrarPed(ac.dataset.pid);else if(A==="importp"){ac.disabled=true;importarHuerfanos()}return}
   var pr=e.target.closest("tr[data-pid]");if(pr&&!e.target.closest("a")){abrirPed(pr.dataset.pid);return}
   var hx=e.target.closest("[data-hecho]");
   if(hx){var th=S.tareas.filter(function(x){return x.id===hx.dataset.hecho})[0];
