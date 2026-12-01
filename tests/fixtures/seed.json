@@ -1,0 +1,215 @@
+{
+ "Clientes": [
+  {
+   "id": "cliente-1",
+   "nombre": "Cliente 1",
+   "color": "#1b8a3a"
+  },
+  {
+   "id": "cliente-2",
+   "nombre": "Cliente 2",
+   "color": "#f2c200"
+  },
+  {
+   "id": "cliente-3",
+   "nombre": "Cliente 3",
+   "color": "#d62728"
+  },
+  {
+   "id": "cliente-4",
+   "nombre": "Cliente 4",
+   "color": "#8e44ad"
+  },
+  {
+   "id": "cliente-5",
+   "nombre": "Cliente 5",
+   "color": "#f57c00"
+  },
+  {
+   "id": "cliente-6",
+   "nombre": "Cliente 6",
+   "color": "#1565c0"
+  },
+  {
+   "id": "cliente-7",
+   "nombre": "Cliente 7",
+   "color": "#d81b9a"
+  },
+  {
+   "id": "cliente-8",
+   "nombre": "Cliente 8",
+   "color": "#78858b"
+  },
+  {
+   "id": "cliente-9",
+   "nombre": "Cliente 9",
+   "color": "#12a594"
+  }
+ ],
+ "Sectores": [
+  {
+   "id": "diseno",
+   "nombre": "Diseño",
+   "personas": "Persona 20, Persona 6",
+   "galpon": "1"
+  },
+  {
+   "id": "corte",
+   "nombre": "Corte",
+   "personas": "Persona 8",
+   "galpon": "1"
+  },
+  {
+   "id": "filos",
+   "nombre": "Filos",
+   "personas": "Persona 4",
+   "galpon": "1"
+  },
+  {
+   "id": "cnc1",
+   "nombre": "CNC1",
+   "personas": "Persona 1",
+   "galpon": "1"
+  },
+  {
+   "id": "cnc2",
+   "nombre": "CNC2",
+   "personas": "Persona 21",
+   "galpon": "1"
+  },
+  {
+   "id": "lijado",
+   "nombre": "Lijado",
+   "personas": "Persona 15",
+   "galpon": "1"
+  },
+  {
+   "id": "pintura",
+   "nombre": "Pintura",
+   "personas": "Persona 13",
+   "galpon": "1"
+  },
+  {
+   "id": "regruesos-y-perchas",
+   "nombre": "Regruesos y perchas",
+   "personas": "Persona 3",
+   "galpon": "1"
+  },
+  {
+   "id": "madera-maciza",
+   "nombre": "Madera maciza",
+   "personas": "Persona 3",
+   "galpon": "1"
+  },
+  {
+   "id": "armado",
+   "nombre": "Armado",
+   "personas": "Persona 7, Persona 2, Persona 12, Persona 14, Persona 5",
+   "galpon": "2"
+  },
+  {
+   "id": "cc",
+   "nombre": "CC",
+   "personas": "Persona 17",
+   "galpon": "2"
+  },
+  {
+   "id": "enchapados",
+   "nombre": "Enchapados",
+   "personas": "Persona 16",
+   "galpon": "1"
+  }
+ ],
+ "Config": [
+  {
+   "clave": "instaladores",
+   "valor": "Persona 10, Persona 9"
+  },
+  {
+   "clave": "terceros",
+   "valor": "Persona 19, Persona 11"
+  },
+  {
+   "clave": "otras_personas",
+   "valor": "Persona 18"
+  },
+  {
+   "clave": "galpon_instalacion",
+   "valor": "1"
+  }
+ ],
+ "Feriados": [
+  {
+   "fecha": "2026-11-09"
+  },
+  {
+   "fecha": "2026-11-23"
+  },
+  {
+   "fecha": "2026-12-07"
+  },
+  {
+   "fecha": "2026-12-08"
+  },
+  {
+   "fecha": "2026-12-25"
+  },
+  {
+   "fecha": "2027-01-01"
+  },
+  {
+   "fecha": "2027-02-08"
+  },
+  {
+   "fecha": "2027-02-09"
+  },
+  {
+   "fecha": "2027-03-24"
+  },
+  {
+   "fecha": "2027-03-26"
+  },
+  {
+   "fecha": "2027-04-02"
+  },
+  {
+   "fecha": "2027-05-01"
+  },
+  {
+   "fecha": "2027-05-25"
+  },
+  {
+   "fecha": "2027-06-21"
+  },
+  {
+   "fecha": "2027-07-09"
+  },
+  {
+   "fecha": "2027-08-16"
+  },
+  {
+   "fecha": "2027-10-11"
+  },
+  {
+   "fecha": "2027-11-20"
+  },
+  {
+   "fecha": "2027-12-08"
+  },
+  {
+   "fecha": "2027-12-25"
+  }
+ ],
+ "Cierres": [
+  {
+   "desde": "2026-12-24",
+   "hasta": "2027-01-01",
+   "nombre": "Cerrado"
+  },
+  {
+   "desde": "2027-02-01",
+   "hasta": "2027-02-12",
+   "nombre": "Vacaciones"
+  }
+ ]
+}

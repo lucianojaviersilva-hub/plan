@@ -1,0 +1,16 @@
+{
+  "name": "plan-silmad",
+  "private": true,
+  "description": "Planificación SILMAD: página (GitHub Pages) + servidor (Apps Script)",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "python3 build.py && node tests/servidor.test.js && node tests/ui.test.js && node tests/e2e.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0",
+    "jspdf": "2.5.1",
+    "pdfjs-dist": "3.11.174",
+    "xlsx": "0.18.5",
+    "playwright": "^1.45.0"
+  }
+}

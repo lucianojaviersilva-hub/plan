@@ -1,0 +1,60 @@
+const fs=require('fs');
+function Sheet(name,data){this.name=name;this.d=data||[];this.max=Math.max(1000,this.d.length)}
+Sheet.prototype={getLastColumn(){return this.d.reduce((m,r)=>Math.max(m,r.length),0)},getMaxColumns(){return 26},insertColumnsAfter(){},getDataRange(){const s=this;return{getValues:()=>s.d.map(r=>r.slice())}},getLastRow(){let n=this.d.length;while(n>0&&this.d[n-1].join('')==='')n--;return n},
+ getMaxRows(){return this.max},insertRowsAfter(a,n){this.max+=n},clearContents(){this.d=[]},deleteRow(r){this.d.splice(r-1,1)},setName(n){this.name=n},
+ getRange(r,c,nr,nc){const s=this;const o={setNumberFormat(){return o},setFontWeight(){return o},clearContents(){for(let i=0;i<nr;i++){const row=s.d[r-1+i];if(row)for(let j=0;j<nc;j++)row[c-1+j]=''}return o},
+   setValues(v){if(r+nr-1>s.max)throw new Error('fuera de rango');for(let i=0;i<nr;i++){while(s.d.length<r+i)s.d.push([]);const row=s.d[r-1+i];for(let j=0;j<nc;j++)row[c-1+j]=v[i][j]}return o},
+   getValues(){const out=[];for(let i=0;i<nr;i++){const row=s.d[r-1+i]||[];const x=[];for(let j=0;j<nc;j++)x.push(row[c-1+j]===undefined?'':row[c-1+j]);out.push(x)}return out}};return o}};
+const csv=fs.readFileSync(require('path').join(__dirname,'fixtures/tareas.csv'),'utf8').trim().split('\n').map(l=>l.split(','));
+// simulate CSV conversion: dates become Date objects
+const conv=csv.map((r,i)=>i?r.map((v,j)=>(j===6||j===7)?new Date(v+'T00:00:00'):v):r);
+const sheets=[new Sheet('Planificación SILMAD - datos',conv)];
+const props={};
+global.SpreadsheetApp={openById:()=>({getSheetByName:n=>sheets.find(s=>s.name===n)||null,insertSheet:n=>{const s=new Sheet(n);sheets.push(s);return s},getSheets:()=>sheets,getSpreadsheetTimeZone:()=>'America/Argentina/Buenos_Aires'})};
+global.Utilities={formatDate:d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),getUuid:()=>require('crypto').randomUUID()};
+global.PropertiesService={getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>{props[k]=v}})};
+global.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
+global.ScriptApp={getService:()=>({getUrl:()=>'https://script.google.com/x/exec'})};
+const app=(new Function((function(){const p=require('path'),fs=require('fs'),R=p.join(__dirname,'..');let c=fs.readFileSync(p.join(R,'dist/Codigo.gs'),'utf8');const seed=fs.readFileSync(p.join(__dirname,'fixtures/seed.json'),'utf8');c=c.replace(/^var SEED=.*;$/m,()=>'var SEED='+JSON.stringify(JSON.parse(seed))+';');return c})()+'\n;return {api:api_,instalar:instalar_};'))();
+const assert=require('assert');
+console.log(app.instalar());
+assert.deepStrictEqual(sheets.map(s=>s.name),['Tareas','Avisos','Pedidos','Clientes','Sectores','Config','Feriados','Cierres','Usuarios']);
+const cod=sheets.find(s=>s.name==='Usuarios').d[1][1];
+assert.strictEqual(app.api({u:'zzz',a:'cargar'}).err,'codigo');
+let r=app.api({u:cod,a:'cargar'});assert(r.ok);const D=r.datos;
+assert.strictEqual(D.tareas.length,33);assert.strictEqual(D.tareas[0].desde,'2026-11-02');assert.strictEqual(D.tareas.find(t=>t.id==='i06').conf,true);
+assert.strictEqual(D.config.sectores.find(s=>s.id==='enchapados').g,'1');assert.strictEqual(D.config.galponInst,'1');assert.strictEqual(D.clientes.length,9);assert.strictEqual(D.usuarios.length,1);
+// nueva tarea
+r=app.api({u:cod,a:'tarea',d:{id:'',t:{tipo:'prod',cliente:'Cliente 5',ref:'OC 9',sector:'armado',quien:'Persona 10',desde:'2026-11-11',hasta:'2026-11-12',nota:''}}});
+assert(r.ok,JSON.stringify(r));assert.strictEqual(r.datos.tareas.length,34);const nt=r.datos.tareas.find(t=>t.ref==='OC 9');assert(nt&&nt.sector==='armado');
+// editar
+r=app.api({u:cod,a:'tarea',d:{id:nt.id,t:{tipo:'prod',cliente:'Cliente 5',ref:'OC 9b',sector:'corte',quien:'Persona 7',desde:'2026-11-11',hasta:'2026-11-11'}}});
+assert(r.ok&&r.datos.tareas.length===34&&r.datos.tareas.find(t=>t.id===nt.id).ref==='OC 9b');
+// usuarios y permisos
+const us=[{nombre:'Luciano',codigo:cod,rol:'admin',galpon:''},{nombre:'Enc1',codigo:'enc111',rol:'encargado',galpon:'1'},{nombre:'Enc2',codigo:'enc222',rol:'encargado',galpon:'2'},{nombre:'Lec',codigo:'lec333',rol:'lector',galpon:''}];
+const cfg={sectores:D.config.sectores,instaladores:D.config.instaladores,terceros:D.config.terceros,personas:D.config.personas,feriados:D.config.feriados,cierres:D.config.cierres,galponInst:'1',clientes:D.clientes,usuarios:us,mio:cod};
+r=app.api({u:cod,a:'config',d:cfg});assert(r.ok,JSON.stringify(r));assert.strictEqual(r.datos.usuarios.length,4);assert.strictEqual(r.datos.config.sectores.length,D.config.sectores.length);assert.strictEqual(r.datos.clientes[0].c,D.clientes[0].c);
+assert.strictEqual(app.api({u:'enc111',a:'config',d:cfg}).err,'permiso');
+const T=(sec,tipo)=>({id:'',t:{tipo:tipo||'prod',cliente:'Cliente 6',ref:'x',sector:sec,quien:'',desde:'2026-11-13',hasta:'2026-11-13'}});
+assert(app.api({u:'enc111',a:'tarea',d:T('corte')}).ok);
+assert.strictEqual(app.api({u:'enc111',a:'tarea',d:T('armado')}).err,'permiso');
+assert(app.api({u:'enc111',a:'tarea',d:T('','inst')}).ok);
+assert.strictEqual(app.api({u:'enc222',a:'tarea',d:T('','inst')}).err,'permiso');
+assert(app.api({u:'enc222',a:'tarea',d:T('armado')}).ok);
+assert.strictEqual(app.api({u:'lec333',a:'tarea',d:T('corte')}).err,'permiso');
+assert.strictEqual(app.api({u:'enc222',a:'borrar',d:{id:nt.id}}).err,'permiso'); // corte = galpón 1
+assert.strictEqual(app.api({u:'enc222',a:'tarea',d:{id:nt.id,t:T('armado').t}}).err,'permiso'); // no puede mover una ajena
+r=app.api({u:'enc111',a:'borrar',d:{id:nt.id}});assert(r.ok&&!r.datos.tareas.find(t=>t.id===nt.id));
+assert.strictEqual(r.datos.usuarios.length,0);assert.strictEqual(r.datos.user.galpon,'1');
+assert.strictEqual(app.api({u:cod,a:'tarea',d:{id:'',t:{tipo:'prod',cliente:'',desde:'2026-11-13'}}}).err,'error');
+us.push({nombre:'Dis',codigo:'dis444',rol:'marcador',galpon:'',sector:'diseno'});cfg.usuarios=us;r=app.api({u:cod,a:'config',d:cfg});assert(r.ok,JSON.stringify(r));
+r=app.api({u:cod,a:'tarea',d:T('diseno')});const dt=r.datos.tareas.find(t=>t.sector==='diseno');assert(dt&&dt.hecho===false);
+assert.strictEqual(app.api({u:'dis444',a:'tarea',d:T('diseno')}).err,'permiso');
+r=app.api({u:'dis444',a:'hecho',d:{id:dt.id,hecho:true}});assert(r.ok&&r.datos.tareas.find(t=>t.id===dt.id).hecho===true&&r.datos.user.sector==='diseno',JSON.stringify(r).slice(0,300));
+const ct=r.datos.tareas.find(t=>t.sector==='corte');assert.strictEqual(app.api({u:'dis444',a:'hecho',d:{id:ct.id,hecho:true}}).err,'permiso');
+assert(app.api({u:'enc111',a:'hecho',d:{id:ct.id,hecho:true}}).ok);assert.strictEqual(app.api({u:'lec333',a:'hecho',d:{id:ct.id,hecho:false}}).err,'permiso');
+assert.strictEqual(app.api({u:cod,a:'config',d:Object.assign({},cfg,{usuarios:us.concat([{nombre:'X',codigo:'abc',rol:'lector'}])})}).err,'error');
+assert.strictEqual(sheets.find(s=>s.name==='Tareas').d[0][11],'hecha');assert.strictEqual(sheets.find(s=>s.name==='Usuarios').d[0][4],'sector');
+// reinstalar no pisa nada
+const antes=JSON.stringify(sheets.map(s=>s.d));app.instalar();assert.strictEqual(JSON.stringify(sheets.map(s=>s.d)),antes);
+console.log('TODO OK',app.api({u:cod,a:'cargar'}).datos.tareas.length);

@@ -1,0 +1,228 @@
+/* Planificación SILMAD - servidor. Los datos viven en las hojas de esta planilla. */
+var TABS={Tareas:['id','tipo','cliente','referencia','sector','quien','desde','hasta','confirmada','tercerizada','nota','hecha','modulos','pedido'],
+  Avisos:['id','para','de','fecha','texto','pedido','leido'],
+  Pedidos:['id','cliente','referencia','nota','carpeta','pdf','pdfnombre','modulos','procesos','creado'],
+  Clientes:['id','nombre','color'],Sectores:['id','nombre','personas','galpon'],Config:['clave','valor'],
+  Feriados:['fecha'],Cierres:['nombre','desde','hasta'],Usuarios:['nombre','codigo','rol','galpon','sector']};
+var SEED={"Clientes":[],"Sectores":[{"id":"diseno","nombre":"Diseño","personas":"","galpon":"1"},{"id":"corte","nombre":"Corte","personas":"","galpon":"1"},{"id":"filos","nombre":"Filos","personas":"","galpon":"1"},{"id":"cnc1","nombre":"CNC1","personas":"","galpon":"1"},{"id":"cnc2","nombre":"CNC2","personas":"","galpon":"1"},{"id":"lijado","nombre":"Lijado","personas":"","galpon":"1"},{"id":"pintura","nombre":"Pintura","personas":"","galpon":"1"},{"id":"regruesos-y-perchas","nombre":"Regruesos y perchas","personas":"","galpon":"1"},{"id":"madera-maciza","nombre":"Madera maciza","personas":"","galpon":"1"},{"id":"armado","nombre":"Armado","personas":"","galpon":"2"},{"id":"cc","nombre":"CC","personas":"","galpon":"2"},{"id":"enchapados","nombre":"Enchapados","personas":"","galpon":"1"}],"Config":[{"clave":"galpon_instalacion","valor":"1"}],"Feriados":[{"fecha":"2026-11-09"},{"fecha":"2026-11-23"},{"fecha":"2026-12-07"},{"fecha":"2026-12-08"},{"fecha":"2026-12-25"},{"fecha":"2027-01-01"},{"fecha":"2027-02-08"},{"fecha":"2027-02-09"},{"fecha":"2027-03-24"},{"fecha":"2027-03-26"},{"fecha":"2027-04-02"},{"fecha":"2027-05-01"},{"fecha":"2027-05-25"},{"fecha":"2027-06-21"},{"fecha":"2027-07-09"},{"fecha":"2027-08-16"},{"fecha":"2027-10-11"},{"fecha":"2027-11-20"},{"fecha":"2027-12-08"},{"fecha":"2027-12-25"}],"Cierres":[]};
+var PLANILLA='1YW9cMRJ2_MkRXAginqHhwIazTWZkeR3CNOdVhiqGEJI',SS_=null;
+function ss_(){return SS_||(SS_=SpreadsheetApp.openById(PLANILLA))}
+function txt_(v){if(v instanceof Date)return Utilities.formatDate(v,ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd');return v==null?'':String(v).trim()}
+function si_(v){return String(v||'').toUpperCase()==='SI'}
+function leer_(tab){
+  var sh=ss_().getSheetByName(tab);if(!sh)return[];
+  var vals=sh.getDataRange().getValues();if(vals.length<2)return[];
+  var head=vals[0].map(txt_),out=[];
+  for(var i=1;i<vals.length;i++){var r=vals[i];if(r.join('')==='')continue;var o={};for(var j=0;j<head.length;j++)if(head[j])o[head[j]]=txt_(r[j]);out.push(o)}
+  return out;
+}
+function fila_(tab,o){return TABS[tab].map(function(h){return o[h]==null?'':String(o[h])})}
+function escribir_(tab,rows){
+  var ss=ss_(),sh=ss.getSheetByName(tab)||ss.insertSheet(tab),head=TABS[tab];
+  var data=[head].concat(rows.map(function(o){return fila_(tab,o)})),n=data.length,last=sh.getLastRow();
+  if(sh.getMaxRows()<n)sh.insertRowsAfter(sh.getMaxRows(),n-sh.getMaxRows());
+  if(sh.getMaxColumns()<head.length)sh.insertColumnsAfter(sh.getMaxColumns(),head.length-sh.getMaxColumns());
+  sh.getRange(1,1,sh.getMaxRows(),head.length).setNumberFormat('@');
+  sh.getRange(1,1,n,head.length).setValues(data);
+  if(last>n)sh.getRange(n+1,1,last-n,Math.max(sh.getLastColumn(),head.length)).clearContents();
+}
+function ver_(){return PropertiesService.getScriptProperties().getProperty('v')||'0'}
+function tocar_(){PropertiesService.getScriptProperties().setProperty('v',String(new Date().getTime()))}
+function cod_(){var a='abcdefghjkmnpqrstuvwxyz23456789',c='';for(var i=0;i<6;i++)c+=a.charAt(Math.floor(Math.random()*a.length));return c}
+function cfg_(){var c={};leer_('Config').forEach(function(r){c[r.clave]=r.valor});return c}
+function galpones_(){var m={};leer_('Sectores').forEach(function(s){m[s.id]=String(s.galpon||'')});return{sec:m,inst:String(cfg_().galpon_instalacion||'')}}
+function ambito_(u,t,G){
+  var g=t.tipo==='inst'?G.inst:(G.sec[t.sector]||''),s=t.tipo==='inst'?'inst':(t.sector||'');
+  return(g!==''&&g===String(u.galpon||''))||(!!u.sector&&u.sector===s);
+}
+function puede_(u,t,G){
+  if(u.rol==='admin'||u.rol==='editor')return true;
+  return u.rol==='encargado'&&ambito_(u,t,G);
+}
+function cab_(sh){
+  var head=TABS.Tareas;
+  if(sh.getMaxColumns()<head.length)sh.insertColumnsAfter(sh.getMaxColumns(),head.length-sh.getMaxColumns());
+  if(txt_(sh.getRange(1,head.length,1,1).getValues()[0][0])!==head[head.length-1])sh.getRange(1,1,1,head.length).setNumberFormat('@').setValues([head]);
+}
+function marcar_(u,d){
+  var sh=ss_().getSheetByName('Tareas'),head=TABS.Tareas,row=buscar_(sh,String(d.id||''));if(!row)throw new Error('La tarea ya no existe.');
+  cab_(sh);
+  var prev={},v=sh.getRange(row,1,1,head.length).getValues()[0];head.forEach(function(h,i){prev[h]=txt_(v[i])});
+  var G=galpones_();if(!(puede_(u,prev,G)||(u.rol==='marcador'&&ambito_(u,prev,G))))throw new Error('permiso');
+  var ms=modsLee_(prev.modulos),hecha=!!d.hecho;
+  if(d.mod!==undefined&&d.mod!==null){var m=ms.filter(function(x){return x.m===String(d.mod)})[0];if(!m)throw new Error('El módulo ya no existe.');m.h=!!d.hecho;hecha=ms.every(function(x){return x.h})}
+  else if(hecha)ms.forEach(function(x){x.h=true});
+  sh.getRange(row,head.indexOf('hecha')+1,1,1).setNumberFormat('@').setValues([[hecha?'SI':'']]);
+  if(ms.length)sh.getRange(row,head.indexOf('modulos')+1,1,1).setNumberFormat('@').setValues([[modsTxt_(ms)]]);
+}
+/* módulos guardados como "M1|1;M2|0" (1 = terminado) */
+function modsLee_(s){return String(s||'').split(';').map(function(x){var p=x.split('|');return{m:String(p[0]||'').trim(),h:p[1]==='1'}}).filter(function(x){return x.m})}
+function modsTxt_(a){if(typeof a==='string')a=modsLee_(a);return(a||[]).map(function(x){return String(x.m||'').replace(/[|;]/g,' ').trim()+'|'+(x.h?'1':'0')}).filter(function(x){return x.charAt(0)!=='|'}).slice(0,80).join(';')}
+function datos_(u){
+  var c=cfg_();
+  return{
+    user:{nombre:u.nombre,rol:u.rol||'lector',galpon:u.galpon||'',sector:u.sector||''},v:ver_(),url:String(ScriptApp.getService().getUrl()||'').replace(/\/a\/(?:macros\/[^\/]+|[^\/]+\/macros)\//,'/macros/'),
+    config:{sectores:leer_('Sectores').map(function(s){return{id:s.id,nombre:s.nombre,resp:s.personas||'',g:s.galpon||''}}),
+      instaladores:c.instaladores||'',terceros:c.terceros||'',galponInst:c.galpon_instalacion||'',sabados:String(c.sabados||''),
+      personas:String(c.otras_personas||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x}),
+      feriados:leer_('Feriados').map(function(f){return f.fecha}).filter(function(x){return x}),cierres:leer_('Cierres')},
+    clientes:leer_('Clientes').map(function(x){return{id:x.id,nombre:x.nombre,c:x.color}}),
+    tareas:leer_('Tareas').map(function(t){return{id:t.id,tipo:t.tipo,cliente:t.cliente,ref:t.referencia||'',sector:t.sector||'',quien:t.quien||'',desde:t.desde,hasta:t.hasta||t.desde,conf:si_(t.confirmada),terc:si_(t.tercerizada),nota:t.nota||'',hecho:si_(t.hecha),mods:t.modulos||'',pedido:t.pedido||''}}),
+    pedidos:leer_('Pedidos').map(function(p){var m=[];try{m=JSON.parse(p.modulos||'[]')}catch(e){}return{id:p.id,cliente:p.cliente,ref:p.referencia||'',nota:p.nota||'',carpeta:p.carpeta||'',pdf:p.pdf||'',pdfnombre:p.pdfnombre||'',modulos:m,procesos:String(p.procesos||'').split(',').filter(function(x){return x}),creado:p.creado||''}}),
+    usuarios:u.rol==='admin'?leer_('Usuarios'):[],
+    gente:leer_('Usuarios').map(function(x){return{nombre:x.nombre,rol:x.rol||'',galpon:x.galpon||'',sector:x.sector||''}}),
+    avisos:leer_('Avisos').filter(function(a){return!si_(a.leido)&&String(a.para).toLowerCase()===String(u.nombre).toLowerCase()}).slice(-50)
+  };
+}
+function buscar_(sh,id){
+  if(!id)return 0;var n=sh.getLastRow();if(n<2)return 0;
+  var ids=sh.getRange(2,1,n-1,1).getValues();
+  for(var i=0;i<ids.length;i++)if(txt_(ids[i][0])===id)return i+2;
+  return 0;
+}
+function guardarTarea_(u,d){
+  var t=d.t||{},f=/^\d{4}-\d{2}-\d{2}$/;
+  if(t.tipo!=='inst'&&t.tipo!=='prod')throw new Error('Tipo de tarea no válido.');
+  if(!String(t.cliente||'').trim())throw new Error('Falta el cliente.');
+  if(!f.test(t.desde||'')){if(t.tipo==='prod'&&!t.desde&&!t.hasta){t.desde='';t.hasta=''}else throw new Error('Falta la fecha de inicio.')}
+  else if(!f.test(t.hasta||''))t.hasta=t.desde;
+  if(t.hasta<t.desde)throw new Error('La fecha final es anterior a la inicial.');
+  var G=galpones_();if(!puede_(u,t,G))throw new Error('permiso');
+  var sh=ss_().getSheetByName('Tareas'),head=TABS.Tareas,id=String(d.id||''),row=buscar_(sh,id);cab_(sh);
+  var prev=null;
+  if(row){prev={};var v=sh.getRange(row,1,1,head.length).getValues()[0];head.forEach(function(h,i){prev[h]=txt_(v[i])});if(!puede_(u,prev,G))throw new Error('permiso')}
+  else{id=id||Utilities.getUuid().replace(/-/g,'').slice(0,10);row=sh.getLastRow()+1;if(row>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),20)}
+  var o={id:id,tipo:t.tipo,cliente:String(t.cliente).trim(),referencia:t.ref||'',sector:t.tipo==='prod'?(t.sector||''):'',quien:t.quien||'',desde:t.desde,hasta:t.hasta,
+    confirmada:t.tipo==='inst'?(t.conf?'SI':'NO'):'',tercerizada:t.tipo==='inst'&&t.terc?'SI':'',nota:t.nota||'',hecha:t.hecho?'SI':'',modulos:t.mods===undefined?(prev?prev.modulos||'':''):modsTxt_(t.mods),pedido:t.pedido===undefined?(prev?prev.pedido||'':''):String(t.pedido||'')};
+  if(t.tipo!=='prod')o.modulos='';
+  sh.getRange(row,1,1,head.length).setNumberFormat('@').setValues([fila_('Tareas',o)]);
+}
+/* ---------- pedidos ---------- */
+function editaPedidos_(u){if(u.rol!=='admin'&&u.rol!=='editor')throw new Error('permiso')}
+function hoja_(tab){var ss=ss_(),sh=ss.getSheetByName(tab);if(!sh){sh=ss.insertSheet(tab);sh.getRange(1,1,1,TABS[tab].length).setNumberFormat('@').setValues([TABS[tab]])}return sh}
+function filaDe_(sh,tab,id){var row=buscar_(sh,id);if(!row)return null;var o={},v=sh.getRange(row,1,1,TABS[tab].length).getValues()[0];TABS[tab].forEach(function(h,i){o[h]=txt_(v[i])});o._row=row;return o}
+function escribirFila_(sh,tab,row,o){if(!row){row=sh.getLastRow()+1;if(row>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),20)}sh.getRange(row,1,1,TABS[tab].length).setNumberFormat('@').setValues([fila_(tab,o)]);return row}
+function nuevaTareaFila_(o){var sh=ss_().getSheetByName('Tareas');cab_(sh);o.id=o.id||Utilities.getUuid().replace(/-/g,'').slice(0,10);escribirFila_(sh,'Tareas',0,o);return o.id}
+function guardarPedido_(u,d){
+  editaPedidos_(u);var p=d.p||{},sh=hoja_('Pedidos'),id=String(d.id||''),prev=id?filaDe_(sh,'Pedidos',id):null;
+  if(!String(p.cliente||'').trim())throw new Error('Falta el cliente.');
+  if(!String(p.ref||'').trim())throw new Error('Falta la referencia u OC.');
+  var o=prev||{id:Utilities.getUuid().replace(/-/g,'').slice(0,10),creado:Utilities.formatDate(new Date(),ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd')};
+  o.cliente=String(p.cliente).trim();o.referencia=String(p.ref).trim();o.nota=String(p.nota||'');
+  escribirFila_(sh,'Pedidos',prev?prev._row:0,o);
+  if(!prev&&d.diseno!==false){var s=leer_('Sectores').filter(function(x){return x.id==='diseno'})[0],ps=s?String(s.personas||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x}):[];
+    nuevaTareaFila_({tipo:'prod',cliente:o.cliente,referencia:o.referencia,sector:'diseno',quien:ps.length===1?ps[0]:'',desde:'',hasta:'',nota:'',hecha:'',modulos:'',pedido:o.id})}
+  (d.vincular||[]).forEach(function(tid){var t=ss_().getSheetByName('Tareas'),r=buscar_(t,String(tid));if(r)t.getRange(r,TABS.Tareas.indexOf('pedido')+1,1,1).setNumberFormat('@').setValues([[o.id]])});
+}
+function borrarPedido_(u,d){editaPedidos_(u);var sh=hoja_('Pedidos'),r=buscar_(sh,String(d.id||''));if(r)sh.deleteRow(r)}
+function sinAcento_(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function base_(){return DriveApp.getFolderById(String(cfg_().carpeta_pedidos||'1QVL2w0A2q2qiaLNgJANQhR4d0_RkWtoY'))}
+function ocNum_(r){var m=String(r||'').match(/(\d{3,})/);return m?m[1]:''}
+function pdfs_(u,d){
+  editaPedidos_(u);var cli=sinAcento_(d.cliente),num=ocNum_(d.ref),b=base_(),fc=null,it=b.getFolders();
+  while(it.hasNext()){var f=it.next();if(sinAcento_(f.getName())===cli){fc=f;break}}
+  if(!fc)return{error:'No encontré la carpeta del cliente "'+d.cliente+'" dentro de '+b.getName()+'.'};
+  var fo=null,it2=fc.getFolders();
+  while(it2.hasNext()){var g=it2.next();var n=g.getName();if(num&&ocNum_(n)===num&&!/eko|rover|cnc/i.test(n)){fo=g;break}}
+  if(!fo)return{error:'No encontré la carpeta de '+(d.ref||'la OC')+' dentro de '+fc.getName()+'.'};
+  var out=[],fs=fo.getFilesByType(MimeType.PDF);
+  while(fs.hasNext()){var x=fs.next();out.push({id:x.getId(),nombre:x.getName(),tam:x.getSize(),fecha:Utilities.formatDate(x.getLastUpdated(),ss_().getSpreadsheetTimeZone(),'dd/MM/yyyy HH:mm')})}
+  out.sort(function(a,b){var fa=/final/i.test(a.nombre)?0:1,fb=/final/i.test(b.nombre)?0:1;return fa-fb||(a.nombre<b.nombre?-1:1)});
+  return{carpeta:fo.getId(),ruta:b.getName()+' › '+fc.getName()+' › '+fo.getName(),archivos:out};
+}
+function dentroDeBase_(file){var b=base_().getId(),cola=[file.getParents()],n=0;
+  while(cola.length&&n<40){var it=cola.shift();while(it.hasNext()){var f=it.next();n++;if(f.getId()===b)return true;cola.push(f.getParents())}}return false}
+function pdf_(u,d){editaPedidos_(u);var f=DriveApp.getFileById(String(d.id||''));if(!dentroDeBase_(f))throw new Error('Ese archivo no está en la carpeta de pedidos.');
+  return{nombre:f.getName(),b64:Utilities.base64Encode(f.getBlob().getBytes())}}
+function aplicarPdf_(u,d){
+  editaPedidos_(u);var sh=hoja_('Pedidos'),p=filaDe_(sh,'Pedidos',String(d.id||''));if(!p)throw new Error('El pedido ya no existe.');
+  var ms=(d.modulos||[]).slice(0,300).map(function(m){return{m:String(m.m||'').replace(/[|;,]/g,' ').trim(),a:m.a||'',b:m.b||'',c:m.c||''}}).filter(function(m){return m.m});
+  p.modulos=JSON.stringify(ms);p.procesos=(d.procesos||[]).join(',');p.pdf=String(d.pdf||'');p.pdfnombre=String(d.pdfnombre||'');p.carpeta=String(d.carpeta||'');
+  escribirFila_(sh,'Pedidos',p._row,p);
+  var ya={};leer_('Tareas').forEach(function(t){if(t.pedido===p.id)ya[t.sector]=1});
+  var secs={};leer_('Sectores').forEach(function(s){secs[s.id]=s});
+  (d.procesos||[]).forEach(function(sid){if(ya[sid]||!secs[sid])return;var ps=String(secs[sid].personas||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x});
+    nuevaTareaFila_({tipo:'prod',cliente:p.cliente,referencia:p.referencia,sector:sid,quien:ps.length===1?ps[0]:'',desde:'',hasta:'',nota:'',hecha:'',modulos:'',pedido:p.id})});
+}
+/* ---------- avisos ---------- */
+function avisar_(u,d){
+  if(['admin','editor','encargado'].indexOf(u.rol)<0)throw new Error('permiso');
+  var sh=hoja_('Avisos'),nombres={};leer_('Usuarios').forEach(function(x){nombres[String(x.nombre).toLowerCase()]=x.nombre});
+  var txt=String(d.texto||'').slice(0,1000),f=Utilities.formatDate(new Date(),ss_().getSpreadsheetTimeZone(),"yyyy-MM-dd HH:mm");
+  if(!txt.trim())throw new Error('El aviso está vacío.');
+  (d.para||[]).forEach(function(n){var k=String(n).toLowerCase();if(!nombres[k])return;
+    escribirFila_(sh,'Avisos',0,{id:Utilities.getUuid().replace(/-/g,'').slice(0,10),para:nombres[k],de:u.nombre,fecha:f,texto:txt,pedido:String(d.pedido||''),leido:''})});
+}
+function leido_(u,d){
+  var sh=hoja_('Avisos'),ids={};(d.ids||[]).forEach(function(i){ids[String(i)]=1});
+  var n=sh.getLastRow();if(n<2)return;var head=TABS.Avisos,v=sh.getRange(2,1,n-1,head.length).getValues(),ip=head.indexOf('para'),il=head.indexOf('leido');
+  for(var i=0;i<v.length;i++)if(ids[txt_(v[i][0])]&&String(v[i][ip]).toLowerCase()===String(u.nombre).toLowerCase())sh.getRange(i+2,il+1,1,1).setNumberFormat('@').setValues([['SI']]);
+}
+function autorizar(){Logger.log(base_().getName())}
+function borrarTarea_(u,d){
+  var sh=ss_().getSheetByName('Tareas'),head=TABS.Tareas,row=buscar_(sh,String(d.id||''));if(!row)return;
+  var prev={},v=sh.getRange(row,1,1,head.length).getValues()[0];head.forEach(function(h,i){prev[h]=txt_(v[i])});
+  if(!puede_(u,prev,galpones_()))throw new Error('permiso');
+  sh.deleteRow(row);
+}
+function guardarConfig_(d){
+  var us=(d.usuarios||[]).filter(function(x){return x&&x.nombre&&x.codigo}),cods={},adm=false;
+  us.forEach(function(x){var k=String(x.codigo).toLowerCase();if(!/^[A-Za-z0-9_-]{6,40}$/.test(String(x.codigo)))throw new Error('La clave de '+x.nombre+' tiene que tener al menos 6 letras o números, sin espacios.');if(cods[k])throw new Error('Hay un código repetido.');cods[k]=1;if(x.rol==='admin')adm=true});
+  if(!adm)throw new Error('Tiene que quedar al menos un usuario que administre.');
+  if(!(d.sectores||[]).length)throw new Error('Dejá al menos un sector.');
+  escribir_('Sectores',d.sectores.map(function(s){return{id:s.id,nombre:s.nombre,personas:s.resp||'',galpon:s.g||''}}));
+  escribir_('Config',[{clave:'instaladores',valor:d.instaladores||''},{clave:'terceros',valor:d.terceros||''},{clave:'otras_personas',valor:(d.personas||[]).join(', ')},{clave:'galpon_instalacion',valor:d.galponInst||''},{clave:'sabados',valor:d.sabados?'1':''}]);
+  escribir_('Feriados',(d.feriados||[]).map(function(f){return{fecha:f}}));
+  escribir_('Cierres',d.cierres||[]);
+  escribir_('Clientes',(d.clientes||[]).map(function(x){return{id:x.id,nombre:x.nombre,color:x.c}}));
+  escribir_('Usuarios',us);
+}
+function api_(req){
+  try{
+    req=req||{};var cod=String(req.u||'').trim().toLowerCase();
+    var u=cod?leer_('Usuarios').filter(function(x){return String(x.codigo).toLowerCase()===cod})[0]:null;
+    if(!u)return{ok:false,err:'codigo'};
+    var a=req.a,d=req.d||{};
+    if(a==='cargar')return{ok:true,datos:datos_(u)};
+    if(a==='pdfs')return{ok:true,res:pdfs_(u,d)};
+    if(a==='pdf')return{ok:true,res:pdf_(u,d)};
+    var lock=LockService.getScriptLock();lock.waitLock(20000);
+    try{
+      if(a==='tarea')guardarTarea_(u,d);
+      else if(a==='borrar')borrarTarea_(u,d);
+      else if(a==='hecho')marcar_(u,d);
+      else if(a==='pedido')guardarPedido_(u,d);
+      else if(a==='borrarPedido')borrarPedido_(u,d);
+      else if(a==='aplicarPdf')aplicarPdf_(u,d);
+      else if(a==='avisar')avisar_(u,d);
+      else if(a==='leido')leido_(u,d);
+      else if(a==='config'){if(u.rol!=='admin')throw new Error('permiso');guardarConfig_(d);
+        var yo=String(d.mio||'').toLowerCase();u=leer_('Usuarios').filter(function(x){return String(x.codigo).toLowerCase()===yo})[0]||u}
+      else throw new Error('Acción desconocida.');
+      tocar_();
+    }finally{lock.releaseLock()}
+    return{ok:true,datos:datos_(u)};
+  }catch(e){var m=String((e&&e.message)||e);return{ok:false,err:m==='permiso'?'permiso':'error',msg:m}}
+}
+function doGet(e){
+  var t=HtmlService.createTemplateFromFile('pagina');t.codigo=String((e&&e.parameter&&e.parameter.u)||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
+  return t.evaluate().setTitle('Planificación SILMAD').addMetaTag('viewport','width=device-width, initial-scale=1');
+}
+function instalar_(){
+  var ss=ss_();
+  if(!ss.getSheetByName('Tareas')){var s0=ss.getSheets()[0];if(s0.getRange(1,1,1,3).getValues()[0].map(txt_).join(',')==='id,tipo,cliente')s0.setName('Tareas')}
+  Object.keys(TABS).forEach(function(tab){
+    var sh=ss.getSheetByName(tab),nueva=!sh||sh.getLastRow()<1;
+    if(tab==='Tareas')escribir_(tab,sh?leer_(tab):[]);
+    else if(nueva)escribir_(tab,SEED[tab]||[]);
+    ss.getSheetByName(tab).getRange(1,1,1,TABS[tab].length).setFontWeight('bold');
+  });
+  var cods=leer_('Usuarios');
+  if(!cods.length){cods=[{nombre:'Luciano',codigo:cod_(),rol:'admin',galpon:''}];escribir_('Usuarios',cods)}
+  tocar_();
+  return'Listo. Usuarios: '+cods.map(function(x){return x.nombre+' = '+x.codigo}).join(', ');
+}
+function api(req){return api_(req)}
+function doPost(e){var req={};try{req=JSON.parse(e.postData.contents)}catch(err){}
+  return ContentService.createTextOutput(JSON.stringify(api_(req))).setMimeType(ContentService.MimeType.JSON)}
+function instalar(){var r=instalar_();Logger.log(r);return r}

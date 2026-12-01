@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Planificación SILMAD</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+{{ESTILOS}}
+</style>
+
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>Planificación SILMAD</h1>
+    <div class="sub">Instalación por cliente y producción por sector. Cada tarea con su responsable.</div>
+  </div>
+  <div class="nav">
+    <span class="sub" id="quien"></span>
+    <button class="btn sm" id="bSal" hidden>Salir</button>
+    <button class="btn" id="bExp" hidden>Exportar</button>
+    <button class="btn" id="bCfg" hidden>Configuración</button>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="seg" role="group" aria-label="Vista">
+    <button data-view="dia" aria-pressed="false">Día</button>
+    <button data-view="semana" aria-pressed="true">Producción 5 días</button>
+    <button data-view="inst" aria-pressed="false">Instalaciones 4 semanas</button>
+    <button data-view="persona" aria-pressed="false">Por persona</button>
+    <button data-view="mod" aria-pressed="false">Módulos</button>
+    <button data-view="ped" aria-pressed="false">Pedidos<span class="badge" id="bdgPed" hidden></span></button>
+  </div>
+  <div class="nav">
+    <button class="btn" id="bPrev" aria-label="Anterior">‹</button>
+    <button class="btn" id="bHoy">Hoy</button>
+    <button class="btn" id="bNext" aria-label="Siguiente">›</button>
+    <span class="period" id="period"></span>
+  </div>
+  <span class="grow"></span>
+  <select class="btn" id="fgal" aria-label="Filtrar por galpón"><option value="">Todos los galpones</option><option value="1">Galpón 1</option><option value="2">Galpón 2</option></select>
+  <select class="btn" id="filtro" aria-label="Filtrar por cliente"></select>
+</div>
+
+<div class="msg" id="msg" hidden></div>
+<div class="wrap"><div class="g" id="grid"></div></div>
+<p class="note" id="note"></p>
+
+<dialog id="dlg">
+  <form id="frm" method="dialog">
+    <h2 id="dlgT">Tarea</h2>
+    <div class="two">
+      <div class="f"><label for="fTipo">Tipo</label><select id="fTipo"><option value="prod">Producción</option><option value="inst">Instalación</option></select></div>
+      <div class="f" id="fSecW"><label for="fSec">Sector</label><select id="fSec"></select></div>
+      <div class="f" id="fTercW" hidden><label for="fTerc">Quién instala</label><select id="fTerc"><option value="0">Equipo propio</option><option value="1">Tercerizada</option></select></div>
+    </div>
+    <div class="two">
+      <div class="f"><label for="fCli">Cliente</label><select id="fCli"></select></div>
+      <div class="f"><label for="fRef">Referencia o Nº de pedido</label><input id="fRef" list="dlTrab" autocomplete="off" placeholder="OC 1642 - Varios"><datalist id="dlTrab"></datalist></div>
+    </div>
+    <div class="sub" id="fCliN" style="margin:-4px 0 10px"></div>
+    <div class="f" id="fPedW"><label for="fPed">Pedido</label><select id="fPed"></select></div>
+    <div class="pinfo" id="fPedInfo" hidden></div>
+    <div class="f"><span class="lbl">Quién lo hace</span>
+      <div class="togs" id="fTogs"></div>
+      <div class="otro"><input id="fOtro" autocomplete="off" placeholder="Otra persona" aria-label="Otra persona"><button type="button" class="btn sm" id="bOtro">Agregar</button></div>
+    </div>
+    <div class="two">
+      <div class="f"><label for="fDesde">Desde</label><input id="fDesde" type="date"></div>
+      <div class="f"><label for="fHasta">Hasta</label><input id="fHasta" type="date"></div>
+    </div>
+    <div class="f"><label for="fNota">Nota</label><input id="fNota" autocomplete="off"></div>
+    <div class="f" id="fModW"><label for="fMod">Módulos</label><input id="fMod" autocomplete="off" placeholder="M1, M2, M5 alacena   ·   M1-M8 carga del 1 al 8"><div class="sub">Separá con comas. Cada módulo se tilda por separado y sale en la vista Módulos.</div><div class="mchips" id="fModP"></div></div>
+    <div class="f" id="fConfW" hidden><span class="chk"><input type="checkbox" id="fConf"><label for="fConf" style="text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg);font-weight:500">Fecha confirmada por el cliente</label></span><div class="sub" id="fConfN"></div></div>
+    <div class="f"><span class="chk"><input type="checkbox" id="fHec"><label for="fHec" style="text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg);font-weight:500">Tarea terminada</label></span></div>
+    <div class="err" id="fErr"></div>
+    <div class="acts">
+      <button type="button" class="btn dan" id="bDel" hidden>Eliminar</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="bCan">Cancelar</button>
+      <button type="submit" class="btn pri" id="bSave">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cfg">
+  <form id="cfgF" method="dialog">
+    <h2>Configuración</h2>
+    <h3 style="margin-top:0">Clientes</h3>
+    <div class="sub">Cada cliente con su color fijo, de una paleta de 15 colores bien distintos. Tocá el círculo para cambiarlo. Al cargar una tarea se elige de esta lista.</div>
+    <div id="cCli"></div>
+    <div class="acts" style="justify-content:flex-start;margin-top:4px"><button type="button" class="btn sm" id="cAddC">Agregar cliente</button></div>
+    <h3>Sectores y personas</h3>
+    <div class="sub">A la izquierda el sector, a la derecha quién trabaja ahí. Al completar un casillero aparece otro vacío. Si un sector tiene una sola persona, se asigna sola al cargar una tarea.</div>
+    <div id="cRows"></div>
+    <div class="acts" style="justify-content:flex-start"><button type="button" class="btn sm" id="cAddS">Agregar sector</button></div>
+    <h3>Días de trabajo</h3>
+    <div class="f"><label class="chk"><input type="checkbox" id="cSab"> Se trabaja los sábados</label></div>
+    <div class="sub">Sin tildar, los sábados no aparecen en pantalla ni en lo que se imprime o exporta. Si hay una instalación cargada en sábado, la app avisa.</div>
+    <h3>Cierres y vacaciones</h3>
+    <div class="sub">Períodos en que la fábrica está cerrada. Esos días aparecen sombreados con el nombre que les pongas.</div>
+    <div id="cCie"></div>
+    <div class="acts" style="justify-content:flex-start;margin-top:4px"><button type="button" class="btn sm" id="cAddCi">Agregar cierre</button></div>
+    <h3>Feriados</h3>
+    <div id="cFer"></div>
+    <div class="acts" style="justify-content:flex-start;margin-top:4px"><button type="button" class="btn sm" id="cAddF">Agregar feriado</button></div>
+    <h3>Usuarios</h3>
+    <div class="sub">Cada persona entra con su link, o escribiendo su clave al abrir la app. El galpón o el sector asignado define qué ve al entrar y sobre qué tareas puede actuar. Encargado: carga, cambia y marca terminadas las tareas de su galpón o sector. Ve y marca terminado: solo tilda las suyas. Solo ve: no modifica.</div>
+    <div id="cUsr"></div>
+    <div class="acts" style="justify-content:flex-start;margin-top:4px"><button type="button" class="btn sm" id="cAddU">Agregar usuario</button></div>
+    <datalist id="dlGente"></datalist>
+    <div class="foot"><div class="err" id="cErr"></div>
+    <div class="acts"><button type="button" class="btn" id="cCan">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div></div>
+  </form>
+</dialog>
+
+<dialog id="exp">
+  <form id="expF" method="dialog">
+    <h2>Exportar e imprimir</h2>
+    <div class="expw">
+    <div>
+    <div class="f"><label for="eVista">Qué exportar</label><select id="eVista"><option value="semana">Producción por sector</option><option value="inst">Instalaciones</option><option value="persona">Por persona</option></select></div>
+    <div class="f" id="eGalW"><label for="eGal">Qué sectores</label><select id="eGal"><option value="cur">Lo que estoy viendo ahora</option><option value="all">Todos los sectores</option><option value="1">Solo galpón 1</option><option value="2">Solo galpón 2</option><option value="12">Galpón 1 y galpón 2, cada uno en su hoja</option><option value="each-s">Cada sector en su hoja</option><optgroup label="Un solo sector" id="eGalS"></optgroup></select></div>
+    <div class="f" id="ePerW"><label for="ePer">Qué personas</label><select id="ePer"><option value="">Todas en una misma tabla</option><option value="each">Cada persona por separado, para recortar</option><optgroup label="Una sola persona" id="ePerS"></optgroup></select></div>
+    <div class="two">
+      <div class="f"><label for="eDesde">Desde</label><input id="eDesde" type="date"></div>
+      <div class="f"><label for="eHasta">Hasta</label><input id="eHasta" type="date"></div>
+    </div>
+    <div class="f"><label for="eOri">Hoja</label><select id="eOri"><option value="v">Vertical</option><option value="h">Horizontal</option></select></div>
+    <div class="f" id="eInstW"><label class="chk"><input type="checkbox" id="eInst"> Incluir instalaciones</label></div>
+    <div class="f" id="eVacW"><label class="chk"><input type="checkbox" id="eVac"> Mostrar filas sin tareas</label></div>
+    <div class="sub" id="eNota"></div>
+    <div class="sub">Sale en blanco y negro: cada tarea en su recuadro, con el nombre de quien la hace primero. Las opciones de hoja y filas se aplican al PDF; sectores e instalaciones, también al Excel.</div>
+    <div class="err" id="eErr"></div>
+    </div>
+    <div id="ePrevW"><div class="prevh"><span>Vista previa</span><span id="ePrevN"></span></div><div id="ePrev"></div></div>
+    </div>
+    <div class="acts"><button type="button" class="btn" id="eCan">Cancelar</button><button type="button" class="btn" id="eXlsx">Excel</button><button type="button" class="btn" id="eImp">Imprimir</button><button type="button" class="btn pri" id="ePdf">Descargar PDF</button></div>
+  </form>
+</dialog>
+
+<dialog id="avdlg"><h2>Avisos para vos</h2><div id="avL"></div><div class="acts"><button type="button" class="btn pri" id="avOk">Leído, cerrar</button></div></dialog>
+<dialog id="avsdlg"><h2>¿Avisar del cambio?</h2><p class="sub">Elegí a quién avisar. Le va a aparecer como ventana la próxima vez que abra o actualice la app.</p>
+<div class="f"><label for="avsTxt">Mensaje</label><textarea id="avsTxt"></textarea></div><div class="f"><span class="lbl">Avisar a</span><div class="lista-chk" id="avsL"></div></div><div class="err" id="avsErr"></div>
+<div class="acts"><button type="button" class="btn" id="avsNo">No avisar</button><button type="button" class="btn pri" id="avsSi">Enviar aviso</button></div></dialog>
+<dialog id="cdlg"><h2 id="cdlgT"></h2><p class="sub" id="cdlgM"></p><div class="acts"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancelar</button><button type="button" class="btn pri" id="cdlgOk" style="background:#c0392b;border-color:#c0392b">Eliminar</button></div></dialog>
+<dialog id="pdlg"><div id="pdlgB"></div></dialog>
+<dialog id="log">
+  <form id="logF" method="dialog">
+    <h2>Planificación SILMAD</h2>
+    <div class="f"><label for="lCod">Tu clave de acceso</label><input id="lCod" autocomplete="off" autocapitalize="off"></div>
+    <div class="err" id="lErr"></div>
+    <div class="acts"><button type="submit" class="btn pri">Entrar</button></div>
+  </form>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{{SCRIPT}}
+</script>
+
+</body>
+</html>

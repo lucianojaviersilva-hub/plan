@@ -1,0 +1,25 @@
+<title>Instalador Planificación SILMAD</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#f3f5f6;--fg:#17252b;--surface:#fff;--line:#cfd8dc;--accent:#1f5f74;--accent-fg:#fff;--muted:#5b6c74}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11191d;--fg:#e6eef1;--surface:#18232a;--line:#33444d;--accent:#6fb8cf;--accent-fg:#0d171b;--muted:#9aacb4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11191d;--fg:#e6eef1;--surface:#18232a;--line:#33444d;--accent:#6fb8cf;--accent-fg:#0d171b;--muted:#9aacb4;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:860px;margin:0 auto}
+h1{font-size:20px;margin:0 0 6px} p{color:var(--muted);margin:0 0 14px}
+.b{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:14px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 8px}
+button{font:inherit;font-weight:600;background:var(--accent);color:var(--accent-fg);border:0;border-radius:6px;padding:10px 16px;cursor:pointer}
+textarea{width:100%;height:110px;margin-top:10px;font:12px ui-monospace,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+.s{font-weight:600;margin-left:10px}
+</style>
+<h1>Instalador de Planificación SILMAD</h1>
+<p>Código de la app para pegar en Apps Script, dentro de la planilla de datos. Son dos archivos: el servidor va en Código.gs y la página en un archivo HTML llamado pagina.</p>
+<div class="b"><h2>1. Servidor (Código.gs)</h2><button id="b1">Copiar servidor</button><span class="s" id="s1"></span><textarea id="t1" readonly aria-label="Código del servidor"></textarea></div>
+<div class="b"><h2>2. Página (index.html)</h2><button id="b2">Copiar página</button><span class="s" id="s2"></span><textarea id="t2" readonly aria-label="Código de la página"></textarea></div>
+<script type="application/json" id="d">{{DATOS}}</script>
+<script>
+var D=JSON.parse(document.getElementById("d").textContent);
+[["1","srv"],["2","pag"]].forEach(function(x){var t=document.getElementById("t"+x[0]),s=document.getElementById("s"+x[0]);t.value=D[x[1]];
+  document.getElementById("b"+x[0]).addEventListener("click",function(){t.focus();t.select();
+    navigator.clipboard.writeText(D[x[1]]).then(function(){s.textContent="Copiado ("+D[x[1]].length+" caracteres)"},function(){var ok=false;try{ok=document.execCommand("copy")}catch(e){}s.textContent=ok?"Copiado ("+D[x[1]].length+" caracteres)":"No se pudo copiar solo: el texto quedó seleccionado, copialo con Ctrl+C"})})});
+</script>
