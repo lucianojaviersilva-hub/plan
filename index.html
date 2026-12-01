@@ -135,6 +135,10 @@ dialog#pdlg{width:min(1000px,calc(100vw - 32px))}
 .lista-chk label{display:flex;gap:6px;align-items:center;font-size:13px;text-transform:none;letter-spacing:0;color:var(--fg);font-weight:500}
 .lista-chk input{width:auto}
 .ok-t{color:#2e8b57;font-weight:700}.pend{color:var(--muted)}
+dialog#avdlg,dialog#avsdlg{width:min(560px,calc(100vw - 32px))}
+.aviso{border-left:4px solid #c0392b;background:color-mix(in srgb,#c0392b 7%,transparent);border-radius:6px;padding:8px 10px;margin:8px 0;white-space:pre-wrap;font-size:14px}
+.aviso small{display:block;color:var(--muted);margin-bottom:3px;white-space:normal}
+#avsTxt{width:100%;min-height:90px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
 .mods{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:4px}
 .md{font-size:12px;font-weight:700;border:1.5px solid currentColor;border-radius:5px;padding:1px 6px;line-height:1.35;opacity:.95}
 .md[data-mod]{cursor:pointer}
@@ -315,6 +319,10 @@ dialog#pdlg{width:min(1000px,calc(100vw - 32px))}
   </form>
 </dialog>
 
+<dialog id="avdlg"><h2>Avisos para vos</h2><div id="avL"></div><div class="acts"><button type="button" class="btn pri" id="avOk">Leído, cerrar</button></div></dialog>
+<dialog id="avsdlg"><h2>¿Avisar del cambio?</h2><p class="sub">Elegí a quién avisar. Le va a aparecer como ventana la próxima vez que abra o actualice la app.</p>
+<div class="f"><label for="avsTxt">Mensaje</label><textarea id="avsTxt"></textarea></div><div class="f"><span class="lbl">Avisar a</span><div class="lista-chk" id="avsL"></div></div><div class="err" id="avsErr"></div>
+<div class="acts"><button type="button" class="btn" id="avsNo">No avisar</button><button type="button" class="btn pri" id="avsSi">Enviar aviso</button></div></dialog>
 <dialog id="cdlg"><h2 id="cdlgT"></h2><p class="sub" id="cdlgM"></p><div class="acts"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancelar</button><button type="button" class="btn pri" id="cdlgOk" style="background:#c0392b;border-color:#c0392b">Eliminar</button></div></dialog>
 <dialog id="pdlg"><div id="pdlgB"></div></dialog>
 <dialog id="log">
@@ -462,6 +470,36 @@ function pintarPed(){
   h+='<div class="acts">'+(ed?'<button type="button" class="btn" data-pa="borrar">Eliminar pedido</button>':'')+'<button type="button" class="btn pri" data-pa="cerrar">Cerrar</button></div>';
   box.innerHTML=h;if(S.pedPdf)pintarPdf();
 }
+/* ---------- avisos ---------- */
+function fechasTxt(t){if(!t||!t.desde)return"sin fecha";return t.desde===(t.hasta||t.desde)?dmy(t.desde):dmy(t.desde)+" al "+dmy(t.hasta)}
+function proponerAviso(prev,d){
+  var u=S.user;if(!u||["admin","editor","encargado"].indexOf(u.rol)<0||!(S.gente||[]).length)return;
+  var inst=d.tipo==="inst",cambios=[],antes=prev&&prev.id?prev:null;
+  if(!antes){if(d.quien||inst)cambios.push(inst?"Nueva instalación: "+fechasTxt(d)+(d.quien?" · "+nombres(d.quien).join(", "):""):"Tarea nueva para "+nombres(d.quien).join(", ")+": "+fechasTxt(d))}
+  else{if((antes.desde||"")!==(d.desde||"")||(antes.hasta||antes.desde||"")!==(d.hasta||d.desde||""))cambios.push((inst?"Cambió la fecha de instalación / entrega: ":"Cambió la fecha: ")+fechasTxt(antes)+" → "+fechasTxt(d));
+    if(norm(nombres(antes.quien).join(","))!==norm(nombres(d.quien).join(",")))cambios.push("Cambió quién lo hace: "+(nombres(antes.quien).join(", ")||"nadie")+" → "+(nombres(d.quien).join(", ")||"nadie"))}
+  if(!cambios.length)return;
+  var tit=(inst?(d.terc?"Instalación tercerizada":"Instalación"):secNombre(d.sector))+" · "+d.cliente+(d.ref?" "+d.ref:""),ped=pedMatch(d.cliente,d.ref)||pedPorId(d.pedido);
+  var sug={},yo=norm(u.nombre),t={tipo:d.tipo,sector:d.sector};
+  function marca(n){if(n&&norm(n)!==yo)sug[norm(n)]=1}
+  nombres(d.quien).concat(antes?nombres(antes.quien):[]).forEach(marca);
+  var ts=[t];if(inst&&ped)ts=ts.concat(tareasPed(ped));
+  ts.forEach(function(x){var g=gDe(x),sc=sDe(x);(S.gente||[]).forEach(function(p){if((p.rol==="encargado"||p.rol==="marcador")&&((p.galpon&&p.galpon===g)||(p.sector&&p.sector===sc)))marca(p.nombre)});if(inst&&x!==t)nombres(x.quien).forEach(marca)});
+  $("avsTxt").value=tit+"\n"+cambios.join("\n");
+  $("avsL").innerHTML=(S.gente||[]).filter(function(p){return norm(p.nombre)!==yo}).map(function(p){return'<label><input type="checkbox" value="'+esc(p.nombre)+'"'+(sug[norm(p.nombre)]?' checked':'')+'> '+esc(p.nombre)+'</label>'}).join("")||'<span class="sub">No hay otros usuarios cargados.</span>';
+  $("avsErr").textContent="";S.avisoPed=ped?ped.id:"";$("avsdlg").showModal();
+}
+$("avsNo").addEventListener("click",function(){$("avsdlg").close()});
+$("avsSi").addEventListener("click",function(){var para=[].map.call(document.querySelectorAll("#avsL input:checked"),function(c){return c.value}),b=this;
+  if(!para.length){$("avsErr").textContent="Tildá al menos una persona, o tocá No avisar.";return}
+  b.disabled=true;api("avisar",{para:para,texto:$("avsTxt").value.trim(),pedido:S.avisoPed}).then(function(){$("avsdlg").close();toast("Aviso enviado a "+para.join(", "))},function(er){$("avsErr").textContent=er&&er.message?er.message:"No se pudo enviar el aviso."}).then(function(){b.disabled=false})});
+function mostrarAvisos(){var av=S.avisos||[],dl=$("avdlg");if(!av.length){if(dl.open)dl.close();return}
+  var otro=[].some.call(document.querySelectorAll("dialog"),function(x){return x.open&&x!==dl});if(otro&&!dl.open)return;
+  $("avL").innerHTML=av.slice().reverse().map(function(a){var f=String(a.fecha||"");return'<div class="aviso"><small>'+esc(a.de||"")+' · '+esc(f.slice(8,10)+"/"+f.slice(5,7)+" "+f.slice(11))+'</small>'+esc(a.texto)+'</div>'}).join("");
+  if(!dl.open)dl.showModal()}
+$("avOk").addEventListener("click",function(){var ids=(S.avisos||[]).map(function(a){return a.id}),b=this;b.disabled=true;
+  api("leido",{ids:ids}).then(function(){$("avdlg").close()},function(){toast("No se pudo marcar como leído. Probá de nuevo.")}).then(function(){b.disabled=false})});
+$("avdlg").addEventListener("cancel",function(e){e.preventDefault()});
 function confirmarBorrarPed(id){var p=pedPorId(id);if(!p)return;var n=tareasPed(p).length;
   $("cdlgT").textContent="¿Eliminar el pedido "+p.cliente+" · "+p.ref+"?";
   $("cdlgM").textContent=n?"Sus "+n+" tareas no se borran: quedan en el calendario, sin pedido. La lista de módulos del pedido se pierde.":"El pedido no tiene tareas.";
@@ -737,7 +775,7 @@ $("fTerc").addEventListener("change",cambioDef);
 $("fSec").addEventListener("change",cambioDef);
 $("bCan").addEventListener("click",function(){$("dlg").close()});
 $("frm").addEventListener("submit",function(e){
-  e.preventDefault();if(!S.ready)return;addOtro();
+  e.preventDefault();if(!S.ready)return;addOtro();var prevT=S.editId?Object.assign({},(S.todas||[]).filter(function(x){return x.id===S.editId})[0]||{}):null;
   var cli=$("fCli").value,ref=$("fRef").value.trim();
   var d={tipo:$("fTipo").value,cliente:cli,ref:ref,trabajo:cli+(ref?": "+ref:""),quien:S.sel.join(", "),desde:$("fDesde").value,hasta:$("fHasta").value||$("fDesde").value,nota:$("fNota").value.trim()};
   if(d.tipo==="prod")d.sector=$("fSec").value;else{d.conf=$("fConf").checked;d.terc=$("fTerc").value==="1"}
@@ -753,12 +791,12 @@ $("frm").addEventListener("submit",function(e){
     if(parseMods($("fMod").value).length){$("fErr").textContent="Con varios armadores, guardá sin módulos: se crea una tarea por persona y después le asignás los módulos a cada una.";return}
     var ps=S.sel.slice(),eid=S.editId;$("bSave").disabled=true;
     ps.reduce(function(pr,n,i){return pr.then(function(){var x=Object.assign({},d,{quien:n,mods:""});return api("tarea",{id:i===0&&eid?eid:"",t:x})})},Promise.resolve())
-      .then(function(){$("dlg").close();toast("Se crearon "+ps.length+" tareas de Armado, una por persona. Ahora asignale los módulos a cada una.")},function(er){$("fErr").textContent=er&&er.message?er.message:"No se pudo guardar. Probá de nuevo."}).then(function(){$("bSave").disabled=false});
+      .then(function(){$("dlg").close();toast("Se crearon "+ps.length+" tareas de Armado, una por persona. Ahora asignale los módulos a cada una.");proponerAviso(prevT,Object.assign({},d,{quien:ps.join(", ")}))},function(er){$("fErr").textContent=er&&er.message?er.message:"No se pudo guardar. Probá de nuevo."}).then(function(){$("bSave").disabled=false});
     return}
   if(d.hasta<d.desde){$("fErr").textContent="La fecha final es anterior a la inicial.";return}
   var ref2=S.editId?db.collection("tareas").doc(S.editId):db.collection("tareas").doc();
   $("bSave").disabled=true;
-  ref2.set(d).then(function(){$("dlg").close();toast(d.quien?"Tarea guardada":"Tarea guardada sin responsable")},function(er){$("fErr").textContent=er&&er.code==="invalid_argument"?"No tenés permiso para modificar el plan.":"No se pudo guardar. Probá de nuevo."}).then(function(){$("bSave").disabled=false});
+  ref2.set(d).then(function(){$("dlg").close();toast(d.quien?"Tarea guardada":"Tarea guardada sin responsable");proponerAviso(prevT,d)},function(er){$("fErr").textContent=er&&er.code==="invalid_argument"?"No tenés permiso para modificar el plan.":"No se pudo guardar. Probá de nuevo."}).then(function(){$("bSave").disabled=false});
 });
 $("bDel").addEventListener("click",function(){
   if(!S.delArmed){S.delArmed=true;this.textContent="Confirmar eliminación";return}
@@ -1111,12 +1149,12 @@ function aplicar(D){
   S.user=D.user;S.v=D.v;S.url=location.origin+location.pathname;S.usuarios=D.usuarios||[];S.cfg=D.config;
   var m={},l=[];(D.clientes||[]).forEach(function(c){if(c.nombre&&c.c){m[slug(c.nombre)]=c.c;l.push({id:slug(c.nombre),nombre:c.nombre,c:c.c})}});
   l.sort(function(a,b){return a.nombre.localeCompare(b.nombre)});S.cols=m;S.clis=l;
-  S.todas=(D.tareas||[]).map(function(t){t.trabajo=t.cliente+(t.ref?": "+t.ref:"");return t}).filter(function(x){return x.id&&x.cliente});S.tareas=S.todas.filter(function(x){return x.desde});S.pedidos=D.pedidos||[];
+  S.todas=(D.tareas||[]).map(function(t){t.trabajo=t.cliente+(t.ref?": "+t.ref:"");return t}).filter(function(x){return x.id&&x.cliente});S.tareas=S.todas.filter(function(x){return x.desde});S.pedidos=D.pedidos||[];S.gente=D.gente||[];S.avisos=D.avisos||[];
   S.ro=S.user.rol==="lector";
   if(!S.ready){S.ready=true;S.gal=S.user.sector?"s:"+S.user.sector:String(S.user.galpon||"")}
   $("bCfg").hidden=S.user.rol!=="admin";$("bExp").hidden=false;
   $("quien").textContent=S.user.nombre+" · "+(ROLES[S.user.rol]||S.user.rol)+(S.user.sector?" · "+(S.user.sector==="inst"?"Instalación":secNombre(S.user.sector)):(S.user.galpon?" · galpón "+S.user.galpon:""));$("bSal").hidden=false;
-  showMsg("");render();
+  showMsg("");render();mostrarAvisos();
 }
 $("bSal").addEventListener("click",function(){CODE="";try{localStorage.removeItem("pl-cod")}catch(e){}S.user=null;S.ready=false;S.tareas=[];S.v="";S.gal="";
   $("quien").textContent="";$("bSal").hidden=true;$("bCfg").hidden=true;render();$("lCod").value="";pedirCodigo("")});
