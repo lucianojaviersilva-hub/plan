@@ -38,7 +38,7 @@ function openTask(t,isNew){
   S.sel=nombres(t.quien);S.defSel="";if(isNew)applyDef();else drawTogs();
   var seen={};$("dlTrab").innerHTML=S.tareas.map(function(x){return partes(x).r}).filter(function(x){if(!x||seen[x])return false;seen[x]=1;return true}).slice(0,150).map(function(x){return'<option value="'+esc(x)+'">'}).join("");
   $("fSecW").hidden=$("fTipo").value==="inst";$("fTercW").hidden=$("fTipo").value!=="inst";$("fErr").textContent="";
-  $("fConfW").hidden=$("fTipo").value!=="inst";$("fConf").checked=!!t.conf;$("fConfN").textContent="";$("fHec").checked=!!t.hecho;
+  $("fConfW").hidden=$("fTipo").value!=="inst";$("fConf").checked=!!t.conf;$("fConfN").textContent="";$("fHec").checked=!!t.hecho;$("fHecN").textContent=t.hecho&&t.finEl?"Terminada el "+dmy(t.finEl.slice(0,10))+(t.finEl.length>10?" a las "+t.finEl.slice(11):"")+(t.finPor?" por "+t.finPor:""):"";
   $("bDel").hidden=isNew||!ok;$("bDel").textContent="Eliminar";$("bSave").hidden=!ok;
   $("dlg").showModal();
 }

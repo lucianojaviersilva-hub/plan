@@ -124,6 +124,10 @@ dialog#pdlg{width:min(1000px,calc(100vw - 32px))}
 .lista-chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px;margin:6px 0}
 .lista-chk label{display:flex;gap:6px;align-items:center;font-size:13px;text-transform:none;letter-spacing:0;color:var(--fg);font-weight:500}
 .lista-chk input{width:auto}
+.latebar{margin:6px 12px 0;padding:6px 10px;border-radius:8px;background:#fdecea;color:#8e1f15;font-size:13px;display:flex;gap:8px;align-items:center}
+.chip.late{box-shadow:inset 0 0 0 2px #c0392b}.st.lt{background:#c0392b;color:#fff}
+.sem{display:inline-block;padding:1px 8px;border-radius:9px;font-size:12px;font-weight:700;white-space:nowrap}.sem.at{background:#c0392b;color:#fff}.sem.ri{background:#f5b041;color:#4a2c00}.sem.se{background:#e5e5e5;color:#555}.sem.ok{background:#d5f0df;color:#1e6b3f}
+.hist{font-size:12.5px;max-height:240px;overflow:auto}.hist div{padding:3px 0;border-bottom:1px solid var(--line,#eee)}.hist time{color:var(--muted);margin-right:6px}
 .ok-t{color:#2e8b57;font-weight:700}.pend{color:var(--muted)}
 dialog#avdlg,dialog#avsdlg{width:min(560px,calc(100vw - 32px))}
 .aviso{border-left:4px solid #c0392b;background:color-mix(in srgb,#c0392b 7%,transparent);border-radius:6px;padding:8px 10px;margin:8px 0;white-space:pre-wrap;font-size:14px}

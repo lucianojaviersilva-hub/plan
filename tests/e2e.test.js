@@ -23,6 +23,7 @@ global.MimeType={PDF:'application/pdf'};
 const app=(new Function((function(){let c=fs.readFileSync(path.join(__dirname,'..','dist/Codigo.gs'),'utf8');return c.replace(/^var SEED=.*;$/m,()=>'var SEED='+JSON.stringify(JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/seed.json'),'utf8')))+';')})()+'\n;return {api:api_,instalar:instalar_};'))();
 app.instalar();const cod=sheets.find(s=>s.name==='Usuarios').d[1][1];
 sheets.find(s=>s.name==='Usuarios').d.push(['Persona 3','enc123','encargado','2','']);
+sheets.find(s=>s.name==='Tareas').d.push(['vencida1','prod','Cliente 2','Varios','corte','Persona 1','2026-11-24','2026-11-26','','','','','','']);
 const A=k=>{const r=app.api({u:cod,a:'tarea',d:{id:'',t:k}});assert(r.ok,JSON.stringify(r))};
 A({tipo:'inst',cliente:'Cliente 1',ref:'OC 1648 - Varios',quien:'Persona 5',desde:'2026-12-16',hasta:'2026-12-18',conf:true});
 A({tipo:'prod',cliente:'Cliente 1',ref:'OC 1648',sector:'corte',quien:'Persona 7',desde:'2026-12-02',hasta:'2026-12-02'});
@@ -70,6 +71,22 @@ function rutas(p){return p.route('**/*',r=>{const u=r.request().url();
   assert(await p.$eval('#avsdlg',d=>d.open),'pregunta si avisar');
   assert((await p.$$eval('#avsL input:checked',a=>a.map(x=>x.value))).includes('Persona 3'),'sugiere al encargado');
   await p.click('#avsSi');await p.waitForTimeout(600);assert.strictEqual(AV().length-1,1);
+  // semáforo, ID Softpedidos e historial
+  await p.click('[data-view="ped"]');await p.waitForTimeout(300);
+  assert(await p.$('tr[data-pid] .sem'),'semáforo en la lista');
+  await p.click('tr[data-pid] [data-act="vped"]');await p.waitForTimeout(300);
+  await p.fill('#pIdsp','P0000344');await p.click('#pdlg [data-pa="guardar"]');await p.waitForTimeout(800);
+  const hP=PD()[0];assert.strictEqual(PD()[1][hP.indexOf('idsp')],'P0000344','guarda el ID Softpedidos');
+  await p.waitForSelector('#pHist div');const hist=await p.$eval('#pHist',e=>e.textContent);
+  assert(/leer PDF|módulos · procesos/.test(hist)&&/quién/.test(hist)&&/Pedido creado|Datos del pedido/.test(hist),hist);
+  await p.click('#pdlg [data-pa="cerrar"]');
+  assert(await p.$eval('tr[data-pid]',e=>e.textContent.includes('P0000344')));
+  // atrasos: el cartel lista las tareas vencidas sin terminar
+  await p.click('[data-view="semana"]');await p.waitForTimeout(300);
+  const late=await p.evaluate(()=>{const b=document.getElementById('lateBar');return b.hidden?0:+b.querySelector('b').textContent});
+  assert(late>=1,'muestra el cartel de atrasadas');await p.click('#bPrev');await p.click('#bPrev');await p.waitForTimeout(300);assert(await p.$('.chip.late:has-text("Atrasada")'),'chip en rojo');
+  if(late){await p.click('#lateBar [data-late]');assert.strictEqual(await p.$$eval('#ldlg tr[data-tid]',a=>a.length),late);await p.click('#ldlg [data-lc]')}
+  console.log('  atrasadas en el fixture:',late);
   const p2=await ctx.newPage();await rutas(p2);await p2.goto(URL+'?u=enc123');await p2.waitForTimeout(1200);
   assert(await p2.$eval('#avdlg',d=>d.open),'le aparece el aviso');await p2.click('#avOk');await p2.waitForTimeout(600);
   assert.strictEqual(AV()[1][6],'SI');await p2.reload();await p2.waitForTimeout(1200);assert(!(await p2.$eval('#avdlg',d=>d.open)));

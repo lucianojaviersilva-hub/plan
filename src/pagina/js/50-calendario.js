@@ -74,4 +74,5 @@ function render(){
   if(S.cli)$("period").textContent+=" · "+f.options[f.selectedIndex].text;
   var sp=sinProg();$("bdgPed").hidden=!sp;$("bdgPed").textContent=sp;$("bdgPed").title=sp+" tareas sin fecha";
   if($("pdlg").open&&!S.pedPdf)pintarPed();
+  pintarLateBar();
 }

@@ -37,9 +37,11 @@ function pintarPed(){
   h+='<h2>'+(p?esc(p.cliente+" · "+p.ref):"Nuevo pedido")+'</h2>';
   h+='<div class="pgrid"><div class="f"><label for="pCli">Cliente</label><select id="pCli"'+(ed?'':' disabled')+'><option value="">Elegí un cliente</option>'+cl+'</select></div>'+
      '<div class="f"><label for="pRef">Pedido / OC</label><input id="pRef" autocomplete="off" placeholder="OC 1652 (palermo)" value="'+esc(p?p.ref:"")+'"'+(ed?'':' disabled')+'></div></div>'+
-     '<div class="f"><label for="pNota">Nota</label><input id="pNota" autocomplete="off" value="'+esc(p?p.nota:"")+'"'+(ed?'':' disabled')+'></div>';
+     '<div class="f"><label for="pNota">Nota</label><input id="pNota" autocomplete="off" value="'+esc(p?p.nota:"")+'"'+(ed?'':' disabled')+'></div>'+
+     '<div class="f"><label for="pIdsp">ID Softpedidos</label><input id="pIdsp" autocomplete="off" placeholder="P0000344" value="'+esc(p?p.idsp||"":"")+'"'+(ed?'':' disabled')+'></div>';
   if(!p){h+='<div class="sub">Al guardarlo se crea la tarea de <b>Diseño</b> sin fecha, para que le asignes fechas y persona.</div><div class="err" id="pErr"></div><div class="acts"><button type="button" class="btn" data-pa="cerrar">Cancelar</button>'+(ed?'<button type="button" class="btn pri" data-pa="guardar">Crear pedido</button>':'')+'</div>';box.innerHTML=h;return}
   var e=entregaPed(p),ts=tareasPed(p),r=resumenPed(p);
+  var es=estadoPed(p);h+='<div class="bar2">'+semHtml(es)+(es.m?'<span class="sub" style="margin:0">'+esc(es.m)+'</span>':'')+'</div>';
   h+='<div class="bar2"><span>Entrega: <b>'+(e?esc(fechaR(e))+(e.conf?' · confirmada':' · tentativa'):'a definir')+'</b></span>'+(ed?'<button type="button" class="btn sm" data-pa="inst">+ Instalación</button>':'')+(ed?'<button type="button" class="btn sm" data-pa="guardar">Guardar cambios</button>':'')+'</div><div class="err" id="pErr"></div>';
   h+='<div class="psec"><h3>Tareas</h3>'+(ts.length?'<table class="ptab"><thead><tr><th>Sector</th><th>Quién</th><th>Fechas</th><th>Módulos</th><th>Hecho</th></tr></thead><tbody>'+
     ts.slice().sort(function(a,b){return(a.tipo==="inst")-(b.tipo==="inst")||((a.desde||"9")<(b.desde||"9")?-1:(a.desde||"9")>(b.desde||"9")?1:0)}).map(function(t){var ms=modsDe(t);
@@ -50,6 +52,12 @@ function pintarPed(){
   var ms=modsPed(p);
   h+='<div class="psec"><h3>Módulos '+(r.n?'<span class="sub" style="font-weight:400">· <span class="prog"><i style="width:'+Math.round(100*r.h/r.n)+'%"></i></span>'+r.h+'/'+r.n+' terminados · '+r.a+' asignados</span>':'')+'</h3>'+(ms.length?'<table class="ptab"><thead><tr><th>Módulo</th><th>Medidas (mm)</th><th>Armador</th><th>Estado</th></tr></thead><tbody>'+
     ms.map(function(m){return'<tr'+(m.h?' class="ok"':'')+'><td class="mo">'+esc(m.m)+'</td><td>'+esc(m.med)+'</td><td class="per">'+(m.quien?esc(m.quien):'<span class="sin">sin asignar</span>')+'</td><td>'+(m.h?'<span class="ok-t">✓ Terminado</span>':m.asig?'En armado':'<span class="pend">Pendiente</span>')+'</td></tr>'}).join("")+'</tbody></table>':'<p class="sub">Sin módulos. Se cargan al leer el PDF.</p>')+'</div>';
+  h+='<div class="psec"><h3>Historial</h3><div class="hist" id="pHist"><p class="sub">Cargando…</p></div></div>';
   h+='<div class="acts">'+(ed?'<button type="button" class="btn" data-pa="borrar">Eliminar pedido</button>':'')+'<button type="button" class="btn pri" data-pa="cerrar">Cerrar</button></div>';
-  box.innerHTML=h;if(S.pedPdf)pintarPdf();
+  box.innerHTML=h;if(S.pedPdf)pintarPdf();cargarHist(p.id);
 }
+/* el historial se pide aparte (no viaja con cada recarga) */
+function pintarHist(ls){var b=$("pHist");if(!b)return;
+  b.innerHTML=ls.length?ls.slice().reverse().map(function(h){return'<div><time>'+esc(h.fecha)+'</time><b>'+esc(h.usuario)+'</b> · '+esc(h.detalle)+'</div>'}).join(""):'<p class="sub">Sin movimientos registrados todavía. Se registran desde esta versión.</p>'}
+function cargarHist(id){S.hist=S.hist||{};var k=id+"@"+S.v;if(S.hist[id])pintarHist(S.hist[id]);if(S.histK===k)return;S.histK=k;
+  api("historial",{id:id}).then(function(r){S.hist[id]=r.res||[];if(S.pedAbierto===id)pintarHist(S.hist[id])},function(){var b=$("pHist");if(b&&!S.hist[id])b.innerHTML='<p class="sub">No se pudo cargar el historial.</p>'})}

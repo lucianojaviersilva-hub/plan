@@ -1,5 +1,5 @@
 /* ---------- módulos ---------- */
-function modsDe(t){return String(t.mods||"").split(";").map(function(x){var p=x.split("|");return{m:String(p[0]||"").trim(),h:p[1]==="1"}}).filter(function(x){return x.m})}
+function modsDe(t){return String(t.mods||"").split(";").map(function(x){var p=x.split("|");return{m:String(p[0]||"").trim(),h:p[1]==="1",f:p[2]||"",p:p[3]||""}}).filter(function(x){return x.m})}
 function modsTxt(a){return a.map(function(x){return String(x.m).replace(/[|;]/g," ").trim()+"|"+(x.h?"1":"0")}).join(";")}
 function parseMods(s){var out=[],vis={};function add(x){x=String(x).trim();var k=x.toLowerCase();if(x&&!vis[k]){vis[k]=1;out.push(x)}}
   String(s||"").split(/[,;\n]+/).forEach(function(tok){tok=tok.trim();if(!tok)return;
@@ -21,6 +21,7 @@ function modRows(a,b){var rows=[];
   function k(r){return[r.t.desde,nombres(r.t.quien).join(", ").toLowerCase()||"~",cliente(r.t).toLowerCase(),String(r.t.ref||"").toLowerCase()]}
   return rows.sort(function(x,y){var a=k(x),b=k(y);for(var i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i]?-1:1;
     return String(x.m?x.m.m:"").localeCompare(String(y.m?y.m.m:""),"es",{numeric:true})})}
+function finTxt(x,h){return h&&x.f?' <span class="sub" style="margin:0" title="'+esc(x.p?'por '+x.p:'')+'">'+esc(dmy(x.f.slice(0,10)))+'</span>':''}
 function fechaR(t){return t.desde===(t.hasta||t.desde)?dm(parse(t.desde)):dm(parse(t.desde))+" al "+dm(parse(t.hasta))}
 function semMod(){var m=monday(S.anchor);return{m:m,a:iso(m),b:iso(addD(m,6))}}
 function renderMod(){
@@ -30,7 +31,7 @@ function renderMod(){
   rows.forEach(function(r){var t=r.t,pm=puedeMarcar(t),ns=nombres(t.quien).join(", "),key=t.desde+"|"+ns,box;
     if(r.m)box='<span class="hx'+(r.m.h?' on':'')+'"'+(pm?' data-mod="'+esc(r.m.m)+'" data-tid="'+esc(t.id)+'" role="checkbox" aria-checked="'+r.m.h+'" aria-label="Módulo terminado"':'')+'>'+(r.m.h?'✓':'')+'</span>';
     else box='<span class="hx'+(t.hecho?' on':'')+'"'+(pm?' data-hecho="'+esc(t.id)+'" role="checkbox" aria-checked="'+(!!t.hecho)+'" aria-label="Tarea terminada"':'')+'>'+(t.hecho?'✓':'')+'</span>';
-    h+='<tr data-id="'+esc(t.id)+'" class="'+(prev&&key!==prev?'sep ':'')+((r.m?r.m.h:t.hecho)?'ok':'')+'"><td>'+esc(fechaR(t))+'</td><td class="per">'+(ns?esc(ns):'<span class="sin">sin asignar</span>')+'</td><td>'+esc(cliente(t))+'</td><td>'+esc(t.ref||"")+'</td><td>'+esc(secNombre(t.sector))+'</td><td class="mo">'+(r.m?esc(r.m.m):'<span class="sin">sin módulos cargados</span>')+'</td><td>'+esc(t.nota||"")+'</td><td>'+box+'</td></tr>';prev=key});
+    h+='<tr data-id="'+esc(t.id)+'" class="'+(prev&&key!==prev?'sep ':'')+((r.m?r.m.h:t.hecho)?'ok':'')+'"><td>'+esc(fechaR(t))+'</td><td class="per">'+(ns?esc(ns):'<span class="sin">sin asignar</span>')+'</td><td>'+esc(cliente(t))+'</td><td>'+esc(t.ref||"")+'</td><td>'+esc(secNombre(t.sector))+'</td><td class="mo">'+(r.m?esc(r.m.m):'<span class="sin">sin módulos cargados</span>')+'</td><td>'+esc(t.nota||"")+'</td><td style="white-space:nowrap">'+box+finTxt(r.m||{f:t.finEl,p:t.finPor},(r.m?r.m.h:t.hecho))+'</td></tr>';prev=key});
   g.innerHTML='<div><div class="pbar"><button class="btn" data-act="mxls">Excel</button><button class="btn" data-act="mpdf">PDF</button><span class="sub">'+rows.filter(function(r){return r.m}).length+' módulos · '+falt+' sin terminar'+(sin?' · '+sin+(sin===1?' tarea de Armado sin módulos cargados':' tareas de Armado sin módulos cargados'):'')+'</span></div>'+
     (rows.length?'<table class="ptab"><thead><tr><th>Fecha</th><th>Persona</th><th>Cliente</th><th>Pedido</th><th>Sector</th><th>Módulo</th><th>Nota</th><th>Hecho</th></tr></thead><tbody>'+h+'</tbody></table>':'<p style="padding:14px" class="sub">No hay tareas de Armado ni módulos cargados en esta semana.</p>')+'</div>';
   $("note").textContent="Una fila por módulo. Salen las tareas de Armado y cualquier tarea que tenga módulos cargados. Para cargarlos, abrí la tarea y completá Módulos (por ejemplo M1, M2 o M1-M8). Tocá el cuadrado para marcar el módulo terminado; cuando están todos, la tarea queda terminada.";

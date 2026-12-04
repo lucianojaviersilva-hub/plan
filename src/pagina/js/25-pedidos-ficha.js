@@ -3,7 +3,7 @@ function confirmarBorrarPed(id){var p=pedPorId(id);if(!p)return;var n=tareasPed(
   $("cdlgM").textContent=n?"Sus "+n+" tareas no se borran: quedan en el calendario, sin pedido. La lista de módulos del pedido se pierde.":"El pedido no tiene tareas.";
   $("cdlgOk").onclick=function(){var b=this;b.disabled=true;api("borrarPedido",{id:id}).then(function(){$("cdlg").close();if($("pdlg").open)$("pdlg").close();toast("Pedido eliminado")},function(er){$("cdlgM").textContent=er&&er.message?er.message:"No se pudo eliminar."}).then(function(){b.disabled=false})};
   $("cdlg").showModal()}
-function datosPed(){return{cliente:$("pCli").value,ref:$("pRef").value.trim(),nota:$("pNota").value.trim()}}
+function datosPed(){return{cliente:$("pCli").value,ref:$("pRef").value.trim(),nota:$("pNota").value.trim(),idsp:$("pIdsp").value.trim()}}
 function pedAccion(a,el){
   var p=pedPorId(S.pedAbierto),err=function(m){var e=$("pErr");if(e)e.textContent=m;else toast(m)},fail=function(er){err(er&&er.message?er.message:er&&er.code==="invalid_argument"?"No tenés permiso para modificar pedidos.":"No se pudo. Probá de nuevo.")};
   if(a==="cerrar"){$("pdlg").close();return}

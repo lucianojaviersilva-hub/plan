@@ -47,6 +47,7 @@
 </div>
 
 <div class="msg" id="msg" hidden></div>
+<div id="lateBar" class="latebar" hidden></div>
 <div class="wrap"><div class="g" id="grid"></div></div>
 <p class="note" id="note"></p>
 
@@ -76,7 +77,7 @@
     <div class="f"><label for="fNota">Nota</label><input id="fNota" autocomplete="off"></div>
     <div class="f" id="fModW"><label for="fMod">Módulos</label><input id="fMod" autocomplete="off" placeholder="M1, M2, M5 alacena   ·   M1-M8 carga del 1 al 8"><div class="sub">Separá con comas. Cada módulo se tilda por separado y sale en la vista Módulos.</div><div class="mchips" id="fModP"></div></div>
     <div class="f" id="fConfW" hidden><span class="chk"><input type="checkbox" id="fConf"><label for="fConf" style="text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg);font-weight:500">Fecha confirmada por el cliente</label></span><div class="sub" id="fConfN"></div></div>
-    <div class="f"><span class="chk"><input type="checkbox" id="fHec"><label for="fHec" style="text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg);font-weight:500">Tarea terminada</label></span></div>
+    <div class="f"><span class="chk"><input type="checkbox" id="fHec"><label for="fHec" style="text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg);font-weight:500">Tarea terminada</label></span><div class="sub" id="fHecN"></div></div>
     <div class="err" id="fErr"></div>
     <div class="acts">
       <button type="button" class="btn dan" id="bDel" hidden>Eliminar</button>
@@ -149,6 +150,7 @@
 <div class="acts"><button type="button" class="btn" id="avsNo">No avisar</button><button type="button" class="btn pri" id="avsSi">Enviar aviso</button></div></dialog>
 <dialog id="cdlg"><h2 id="cdlgT"></h2><p class="sub" id="cdlgM"></p><div class="acts"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancelar</button><button type="button" class="btn pri" id="cdlgOk" style="background:#c0392b;border-color:#c0392b">Eliminar</button></div></dialog>
 <dialog id="pdlg"><div id="pdlgB"></div></dialog>
+<dialog id="ldlg"><div id="ldlgB"></div></dialog>
 <dialog id="log">
   <form id="logF" method="dialog">
     <h2>Planificación SILMAD</h2>

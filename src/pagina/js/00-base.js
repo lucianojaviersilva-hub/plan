@@ -71,6 +71,7 @@ function chip(it,modo,col,row){
   var pm=puedeMarcar(t),box=(pm||t.hecho)?'<span class="hx'+(t.hecho?' on':'')+'"'+(pm?' data-hecho="'+esc(t.id)+'" role="checkbox" aria-checked="'+(!!t.hecho)+'" aria-label="Terminada"':'')+'>'+(t.hecho?'✓':'')+'</span>':'';
   if(modo==="lugar"){top='<span class="pill neu">'+esc(t.tipo==="inst"?(t.terc?"Inst. tercerizada":"Instalación"):secNombre(t.sector))+'</span>'}
   else{top=pills(t.quien)}
-  return '<button class="chip'+(t.hecho?' done':'')+(ins&&!t.conf?' tent':'')+(it.pre?' pre':'')+(it.post?' post':'')+'" data-id="'+esc(t.id)+'" style="--c:'+h+';grid-column:'+(col+it.s)+' / span '+(it.e-it.s+1)+';grid-row:'+(row+it.lane)+'" title="'+esc(t.nota||"")+'">'+
+  var lt=atrasada(t);if(lt)st+='<span class="st lt">Atrasada '+diasAtraso(t)+'d</span>';
+  return '<button class="chip'+(t.hecho?' done':'')+(lt?' late':'')+(ins&&!t.conf?' tent':'')+(it.pre?' pre':'')+(it.post?' post':'')+'" data-id="'+esc(t.id)+'" style="--c:'+h+';grid-column:'+(col+it.s)+' / span '+(it.e-it.s+1)+';grid-row:'+(row+it.lane)+'" title="'+esc(t.nota||"")+'">'+
     box+'<span class="who">'+top+'</span><span class="t">'+(it.pre?'‹ ':'')+esc(t.trabajo)+(it.post?' ›':'')+'</span>'+st+(t.nota?'<span class="nt">'+esc(t.nota)+'</span>':'')+modsHtml(t,pm)+'</button>';
 }
