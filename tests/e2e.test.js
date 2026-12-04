@@ -24,6 +24,7 @@ const app=(new Function((function(){let c=fs.readFileSync(path.join(__dirname,'.
 app.instalar();const cod=sheets.find(s=>s.name==='Usuarios').d[1][1];
 sheets.find(s=>s.name==='Usuarios').d.push(['Persona 3','enc123','encargado','2','']);
 sheets.find(s=>s.name==='Tareas').d.push(['vencida1','prod','Cliente 2','Varios','corte','Persona 1','2026-11-24','2026-11-26','','','','','','']);
+sheets.find(s=>s.name==='Tareas').d.push(['vencida2','prod','Cliente 3','Otros','filos','Persona 2','2026-11-19','2026-11-20','','','','','','']);
 const A=k=>{const r=app.api({u:cod,a:'tarea',d:{id:'',t:k}});assert(r.ok,JSON.stringify(r))};
 A({tipo:'inst',cliente:'Cliente 1',ref:'OC 1648 - Varios',quien:'Persona 5',desde:'2026-12-16',hasta:'2026-12-18',conf:true});
 A({tipo:'prod',cliente:'Cliente 1',ref:'OC 1648',sector:'corte',quien:'Persona 7',desde:'2026-12-02',hasta:'2026-12-02'});
@@ -35,7 +36,7 @@ function rutas(p){return p.route('**/*',r=>{const u=r.request().url();
   if(u.includes('pdf.worker'))return js('pdfjs-dist/build/pdf.worker.min.js');
   if(u.includes('pdf.js/'))return js('pdfjs-dist/build/pdf.min.js');
   if(u.includes('jspdf'))return js('jspdf/dist/jspdf.umd.min.js');
-  if(u.includes('script.google.com')){const q=JSON.parse(r.request().postData());return r.fulfill({contentType:'application/json',body:JSON.stringify(app.api(q))})}
+  if(u.includes('script.google.com')){const q=JSON.parse(r.request().postData());if(q.a==='cargar'&&globalThis.SLOW){const snap=JSON.stringify(app.api(q));return new Promise(ok=>setTimeout(ok,800)).then(()=>r.fulfill({contentType:'application/json',body:snap}))}return r.fulfill({contentType:'application/json',body:JSON.stringify(app.api(q))})}
   return r.fulfill({contentType:'text/css',body:''})})}
 (async()=>{
   const b=await chromium.launch(),ctx=await b.newContext({viewport:{width:1400,height:950}}),p=await ctx.newPage(),errs=[];
@@ -84,8 +85,20 @@ function rutas(p){return p.route('**/*',r=>{const u=r.request().url();
   // atrasos: el cartel lista las tareas vencidas sin terminar
   await p.click('[data-view="semana"]');await p.waitForTimeout(300);
   const late=await p.evaluate(()=>{const b=document.getElementById('lateBar');return b.hidden?0:+b.querySelector('b').textContent});
-  assert(late>=1,'muestra el cartel de atrasadas');await p.click('#bPrev');await p.click('#bPrev');await p.waitForTimeout(300);assert(await p.$('.chip.late:has-text("Atrasada")'),'chip en rojo');
-  if(late){await p.click('#lateBar [data-late]');assert.strictEqual(await p.$$eval('#ldlg tr[data-tid]',a=>a.length),late);await p.click('#ldlg [data-lc]')}
+  assert(late>=2,'muestra el cartel de atrasadas');await p.click('#bPrev');await p.click('#bPrev');await p.waitForTimeout(300);assert(await p.$('.chip.late:has-text("Atrasada")'),'chip en rojo');
+  // lista de atrasadas: orden por fecha, filtros y tilde
+  await p.click('#lateBar [data-late]');assert.strictEqual(await p.$$eval('#ldlg tr[data-tid]',a=>a.length),late);
+  assert.deepStrictEqual(await p.$$eval('#ldlg tr[data-tid]',a=>a.map(x=>x.dataset.tid)),['vencida2','vencida1'],'la más vieja primero');
+  await p.selectOption('#lfP','Persona 1');assert.deepStrictEqual(await p.$$eval('#ldlg tr[data-tid]',a=>a.map(x=>x.dataset.tid)),['vencida1']);
+  await p.selectOption('#lfP','');await p.selectOption('#lfS','filos');assert.deepStrictEqual(await p.$$eval('#ldlg tr[data-tid]',a=>a.map(x=>x.dataset.tid)),['vencida2']);
+  await p.click('#ldlg [data-lh="vencida2"]');await p.waitForTimeout(600);
+  assert.strictEqual(T().find(r=>r[0]==='vencida2')[11],'SI','queda terminada');assert.strictEqual(await p.$$eval('#ldlg tr[data-tid]',a=>a.length),0);
+  await p.click('#ldlg [data-lc]');assert.strictEqual(await p.$eval('#lateBar b',e=>+e.textContent),late-1);
+  // un tilde no se destilda si coincide con la actualización automática
+  globalThis.SLOW=1;await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await p.click('.chip:has-text("Varios") .hx');await p.waitForTimeout(1500);globalThis.SLOW=0;
+  assert.strictEqual(await p.$eval('.chip:has-text("Varios") .hx',e=>e.getAttribute('aria-checked')),'true','sigue tildada');
+  assert.strictEqual(T().find(r=>r[0]==='vencida1')[11],'SI');
   console.log('  atrasadas en el fixture:',late);
   // configuración: a quién avisa cada sector; módulos solo en Armado
   await p.click('#bCfg');await p.waitForTimeout(300);
@@ -102,4 +115,4 @@ function rutas(p){return p.route('**/*',r=>{const u=r.request().url();
   assert.strictEqual(AV()[1][6],'SI');await p2.reload();await p2.waitForTimeout(1200);assert(!(await p2.$eval('#avdlg',d=>d.open)));
   await b.close();if(errs.length)throw new Error('Errores JS: '+errs.join(' | '));
   console.log('E2E OK');
-})().catch(e=>{console.error(e.message);process.exit(1)});
+})().catch(e=>{console.error(e.stack);process.exit(1)});

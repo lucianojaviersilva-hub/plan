@@ -7,12 +7,16 @@ if(!CODE){CODE=STO;STO=""}
 try{var v=localStorage.getItem("pl-view2");if(v==="dia"||v==="semana"||v==="inst"||v==="persona"||v==="mod"||v==="ped")S.view=v;else if(window.innerWidth<700)S.view="dia"}catch(e){}
 db={collection:function(){return{doc:function(id){return{set:function(d){return api("tarea",{id:id||"",t:d})},delete:function(){return api("borrar",{id:id})}}}}}};
 var fallos=0;
-function api(a,d,quiet){
-  return fetch(API,{method:"POST",body:JSON.stringify({u:CODE,a:a,d:d||null,v:S.v})}).then(function(x){return x.json()}).then(function(r){
-    if(r&&r.ok){fallos=0;if(r.datos)aplicar(r.datos);return r}
+/* una lectura que salió antes de un cambio (o mientras otro está en curso) trae datos viejos: no se aplica,
+   así un tilde no "se destilda" cuando coincide con la actualización automática */
+var REQ=0,ULT_CAMBIO=0,EN_CURSO=0,LECT={cargar:1,pdfs:1,pdf:1,historial:1};
+function api(a,d,quiet){var id=++REQ,cambio=!LECT[a];if(cambio){ULT_CAMBIO=id;EN_CURSO++}
+  var fin=function(){if(cambio)EN_CURSO--};
+  return fetch(API,{method:"POST",body:JSON.stringify({u:CODE,a:a,d:d||null,v:S.v})}).then(function(x){return x.json()}).then(function(r){fin();
+    if(r&&r.ok){fallos=0;var vieja=EN_CURSO>0||ULT_CAMBIO>id;if(r.datos&&!vieja)aplicar(r.datos);return r}
     if(r&&r.err==="codigo"){fallos++;if(!quiet||fallos>=3)pedirCodigo(CODE?"Esa clave no es válida. Pedile la tuya a quien administra el plan.":"")}
     throw {code:r&&r.err==="permiso"?"invalid_argument":(r&&r.err)||"unavailable",message:r&&r.err==="error"?r.msg:""};
-  },function(){throw {code:"unavailable"}})}
+  },function(){fin();throw {code:"unavailable"}})}
 function aplicar(D){
   S.user=D.user;S.v=D.v;S.url=location.origin+location.pathname;S.usuarios=D.usuarios||[];S.cfg=D.config;
   var m={},l=[];(D.clientes||[]).forEach(function(c){if(c.nombre&&c.c){m[slug(c.nombre)]=c.c;l.push({id:slug(c.nombre),nombre:c.nombre,c:c.c})}});

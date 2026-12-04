@@ -107,7 +107,8 @@ dialog#cfg{padding-bottom:0}
 .frow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0}
 .frow .in{width:170px}
 .g.uno{min-width:0}
-dialog#pdlg{width:min(1000px,calc(100vw - 32px))}
+dialog#pdlg,dialog#ldlg{width:min(1000px,calc(100vw - 32px))}
+#ldlg select{width:auto;max-width:100%}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
 @media (max-width:640px){.pgrid{grid-template-columns:1fr}}
 .psec{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line)}
