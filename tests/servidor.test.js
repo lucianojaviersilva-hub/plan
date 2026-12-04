@@ -85,4 +85,13 @@ const antes=JSON.stringify(sheets.map(s=>s.d));app.instalar();assert.strictEqual
  const mine=app.api({u:'arm555',a:'cargar'}).datos.avisos.length;assert.strictEqual(mine,0);
  assert(app.api({u:'enc222',a:'hecho',d:{id:tk.id,hecho:false}}).ok);assert.strictEqual(AV().length,n0+1,'el encargado no se avisa a sí mismo');
 }
+// a quién avisa: configurable por sector (Diseño -> Luciano), si no, el encargado del galpón
+{const c2=JSON.parse(JSON.stringify(cfg));c2.sectores=c2.sectores.map(x=>x.id==='diseno'?Object.assign(x,{av:'luciano'}):x);c2.avisarInst='Enc2';
+ let x=app.api({u:cod,a:'config',d:c2});assert(x.ok,JSON.stringify(x));assert.strictEqual(x.datos.config.sectores.find(s=>s.id==='diseno').av,'luciano');assert.strictEqual(x.datos.config.avisarInst,'Enc2');
+ x=app.api({u:cod,a:'tarea',d:{id:'',t:{tipo:'prod',cliente:'Cliente 9',ref:'OC 999',sector:'diseno',quien:'Persona 4',desde:'2026-11-23',hasta:'2026-11-23'}}});
+ const td=x.datos.tareas.find(t=>t.ref==='OC 999');const n0=app.api({u:cod,a:'cargar'}).datos.avisos.length;
+ assert(app.api({u:'arm555',a:'hecho',d:{id:td.id,hecho:true}}).ok);
+ assert.strictEqual(app.api({u:cod,a:'cargar'}).datos.avisos.length,n0+1,'Diseño avisa a Luciano');
+ assert.strictEqual(app.api({u:'enc111',a:'cargar'}).datos.avisos.filter(a=>/OC 999/.test(a.texto)).length,0,'y no al encargado del galpón');
+}
 console.log('TODO OK',app.api({u:cod,a:'cargar'}).datos.tareas.length);

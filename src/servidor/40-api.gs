@@ -10,8 +10,8 @@ function guardarConfig_(d){
   us.forEach(function(x){var k=String(x.codigo).toLowerCase();if(!/^[A-Za-z0-9_-]{6,40}$/.test(String(x.codigo)))throw new Error('La clave de '+x.nombre+' tiene que tener al menos 6 letras o números, sin espacios.');if(cods[k])throw new Error('Hay un código repetido.');cods[k]=1;if(x.rol==='admin')adm=true});
   if(!adm)throw new Error('Tiene que quedar al menos un usuario que administre.');
   if(!(d.sectores||[]).length)throw new Error('Dejá al menos un sector.');
-  escribir_('Sectores',d.sectores.map(function(s){return{id:s.id,nombre:s.nombre,personas:s.resp||'',galpon:s.g||''}}));
-  escribir_('Config',[{clave:'instaladores',valor:d.instaladores||''},{clave:'terceros',valor:d.terceros||''},{clave:'otras_personas',valor:(d.personas||[]).join(', ')},{clave:'galpon_instalacion',valor:d.galponInst||''},{clave:'sabados',valor:d.sabados?'1':''}]);
+  escribir_('Sectores',d.sectores.map(function(s){return{id:s.id,nombre:s.nombre,personas:s.resp||'',galpon:s.g||'',avisar:s.av||''}}));
+  escribir_('Config',[{clave:'instaladores',valor:d.instaladores||''},{clave:'terceros',valor:d.terceros||''},{clave:'otras_personas',valor:(d.personas||[]).join(', ')},{clave:'galpon_instalacion',valor:d.galponInst||''},{clave:'avisar_instalacion',valor:d.avisarInst||''},{clave:'sabados',valor:d.sabados?'1':''}]);
   escribir_('Feriados',(d.feriados||[]).map(function(f){return{fecha:f}}));
   escribir_('Cierres',d.cierres||[]);
   escribir_('Clientes',(d.clientes||[]).map(function(x){return{id:x.id,nombre:x.nombre,color:x.c}}));

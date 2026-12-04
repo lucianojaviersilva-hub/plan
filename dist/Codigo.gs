@@ -3,7 +3,7 @@ var TABS={Tareas:['id','tipo','cliente','referencia','sector','quien','desde','h
   Historial:['fecha','usuario','accion','tarea','pedido','cliente','referencia','detalle'],
   Avisos:['id','para','de','fecha','texto','pedido','leido'],
   Pedidos:['id','cliente','referencia','nota','carpeta','pdf','pdfnombre','modulos','procesos','creado','idsp'],
-  Clientes:['id','nombre','color'],Sectores:['id','nombre','personas','galpon'],Config:['clave','valor'],
+  Clientes:['id','nombre','color'],Sectores:['id','nombre','personas','galpon','avisar'],Config:['clave','valor'],
   Feriados:['fecha'],Cierres:['nombre','desde','hasta'],Usuarios:['nombre','codigo','rol','galpon','sector']};
 var SEED={"Clientes":[],"Sectores":[{"id":"diseno","nombre":"Diseño","personas":"","galpon":"1"},{"id":"corte","nombre":"Corte","personas":"","galpon":"1"},{"id":"filos","nombre":"Filos","personas":"","galpon":"1"},{"id":"cnc1","nombre":"CNC1","personas":"","galpon":"1"},{"id":"cnc2","nombre":"CNC2","personas":"","galpon":"1"},{"id":"lijado","nombre":"Lijado","personas":"","galpon":"1"},{"id":"pintura","nombre":"Pintura","personas":"","galpon":"1"},{"id":"regruesos-y-perchas","nombre":"Regruesos y perchas","personas":"","galpon":"1"},{"id":"madera-maciza","nombre":"Madera maciza","personas":"","galpon":"1"},{"id":"armado","nombre":"Armado","personas":"","galpon":"2"},{"id":"cc","nombre":"CC","personas":"","galpon":"2"},{"id":"enchapados","nombre":"Enchapados","personas":"","galpon":"1"}],"Config":[{"clave":"galpon_instalacion","valor":"1"}],"Feriados":[{"fecha":"2026-11-09"},{"fecha":"2026-11-23"},{"fecha":"2026-12-07"},{"fecha":"2026-12-08"},{"fecha":"2026-12-25"},{"fecha":"2027-01-01"},{"fecha":"2027-02-08"},{"fecha":"2027-02-09"},{"fecha":"2027-03-24"},{"fecha":"2027-03-26"},{"fecha":"2027-04-02"},{"fecha":"2027-05-01"},{"fecha":"2027-05-25"},{"fecha":"2027-06-21"},{"fecha":"2027-07-09"},{"fecha":"2027-08-16"},{"fecha":"2027-10-11"},{"fecha":"2027-11-20"},{"fecha":"2027-12-08"},{"fecha":"2027-12-25"}],"Cierres":[]};
 var PLANILLA='1YW9cMRJ2_MkRXAginqHhwIazTWZkeR3CNOdVhiqGEJI',SS_=null;
@@ -31,7 +31,7 @@ function ver_(){return PropertiesService.getScriptProperties().getProperty('v')|
 function tocar_(){PropertiesService.getScriptProperties().setProperty('v',String(new Date().getTime()))}
 function cod_(){var a='abcdefghjkmnpqrstuvwxyz23456789',c='';for(var i=0;i<6;i++)c+=a.charAt(Math.floor(Math.random()*a.length));return c}
 function cfg_(){var c={};leer_('Config').forEach(function(r){c[r.clave]=r.valor});return c}
-function galpones_(){var m={};leer_('Sectores').forEach(function(s){m[s.id]=String(s.galpon||'')});return{sec:m,inst:String(cfg_().galpon_instalacion||'')}}
+function galpones_(){var m={},av={},c=cfg_();leer_('Sectores').forEach(function(s){m[s.id]=String(s.galpon||'');av[s.id]=String(s.avisar||'')});av.inst=String(c.avisar_instalacion||'');return{sec:m,inst:String(c.galpon_instalacion||''),av:av}}
 function ambito_(u,t,G){
   var g=t.tipo==='inst'?G.inst:(G.sec[t.sector]||''),s=t.tipo==='inst'?'inst':(t.sector||'');
   return(g!==''&&g===String(u.galpon||''))||(!!u.sector&&u.sector===s);
@@ -39,7 +39,9 @@ function ambito_(u,t,G){
 /* la persona asignada a la tarea puede tildarla (salvo lectores) */
 function propia_(u,t){if(u.rol==='lector')return false;var n=String(u.nombre||'').trim().toLowerCase();return !!n&&String(t.quien||'').split(',').some(function(x){return x.trim().toLowerCase()===n})}
 /* encargados que reciben avisos de una tarea: los del galpón del sector (o del sector puntual) */
-function encargadosDe_(t,G){return leer_('Usuarios').filter(function(x){return x.rol==='encargado'&&ambito_(x,t,G)}).map(function(x){return x.nombre})}
+function encargadosDe_(t,G){var fijo=String((G.av||{})[t.tipo==='inst'?'inst':t.sector]||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x});
+  if(fijo.length){var us={};leer_('Usuarios').forEach(function(x){us[String(x.nombre).toLowerCase()]=x.nombre});return fijo.map(function(n){return us[n.toLowerCase()]}).filter(function(n){return n})}
+  return leer_('Usuarios').filter(function(x){return x.rol==='encargado'&&ambito_(x,t,G)}).map(function(x){return x.nombre})}
 function puede_(u,t,G){
   if(u.rol==='admin'||u.rol==='editor')return true;
   return u.rol==='encargado'&&ambito_(u,t,G);
@@ -83,8 +85,8 @@ function datos_(u){
   var c=cfg_();
   return{
     user:{nombre:u.nombre,rol:u.rol||'lector',galpon:u.galpon||'',sector:u.sector||''},v:ver_(),url:String(ScriptApp.getService().getUrl()||'').replace(/\/a\/(?:macros\/[^\/]+|[^\/]+\/macros)\//,'/macros/'),
-    config:{sectores:leer_('Sectores').map(function(s){return{id:s.id,nombre:s.nombre,resp:s.personas||'',g:s.galpon||''}}),
-      instaladores:c.instaladores||'',terceros:c.terceros||'',galponInst:c.galpon_instalacion||'',sabados:String(c.sabados||''),
+    config:{sectores:leer_('Sectores').map(function(s){return{id:s.id,nombre:s.nombre,resp:s.personas||'',g:s.galpon||'',av:s.avisar||''}}),
+      instaladores:c.instaladores||'',terceros:c.terceros||'',galponInst:c.galpon_instalacion||'',avisarInst:c.avisar_instalacion||'',sabados:String(c.sabados||''),
       personas:String(c.otras_personas||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x}),
       feriados:leer_('Feriados').map(function(f){return f.fecha}).filter(function(x){return x}),cierres:leer_('Cierres')},
     clientes:leer_('Clientes').map(function(x){return{id:x.id,nombre:x.nombre,c:x.color}}),
@@ -216,8 +218,8 @@ function guardarConfig_(d){
   us.forEach(function(x){var k=String(x.codigo).toLowerCase();if(!/^[A-Za-z0-9_-]{6,40}$/.test(String(x.codigo)))throw new Error('La clave de '+x.nombre+' tiene que tener al menos 6 letras o números, sin espacios.');if(cods[k])throw new Error('Hay un código repetido.');cods[k]=1;if(x.rol==='admin')adm=true});
   if(!adm)throw new Error('Tiene que quedar al menos un usuario que administre.');
   if(!(d.sectores||[]).length)throw new Error('Dejá al menos un sector.');
-  escribir_('Sectores',d.sectores.map(function(s){return{id:s.id,nombre:s.nombre,personas:s.resp||'',galpon:s.g||''}}));
-  escribir_('Config',[{clave:'instaladores',valor:d.instaladores||''},{clave:'terceros',valor:d.terceros||''},{clave:'otras_personas',valor:(d.personas||[]).join(', ')},{clave:'galpon_instalacion',valor:d.galponInst||''},{clave:'sabados',valor:d.sabados?'1':''}]);
+  escribir_('Sectores',d.sectores.map(function(s){return{id:s.id,nombre:s.nombre,personas:s.resp||'',galpon:s.g||'',avisar:s.av||''}}));
+  escribir_('Config',[{clave:'instaladores',valor:d.instaladores||''},{clave:'terceros',valor:d.terceros||''},{clave:'otras_personas',valor:(d.personas||[]).join(', ')},{clave:'galpon_instalacion',valor:d.galponInst||''},{clave:'avisar_instalacion',valor:d.avisarInst||''},{clave:'sabados',valor:d.sabados?'1':''}]);
   escribir_('Feriados',(d.feriados||[]).map(function(f){return{fecha:f}}));
   escribir_('Cierres',d.cierres||[]);
   escribir_('Clientes',(d.clientes||[]).map(function(x){return{id:x.id,nombre:x.nombre,color:x.c}}));

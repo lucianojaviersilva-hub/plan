@@ -3,7 +3,7 @@ var TABS={Tareas:['id','tipo','cliente','referencia','sector','quien','desde','h
   Historial:['fecha','usuario','accion','tarea','pedido','cliente','referencia','detalle'],
   Avisos:['id','para','de','fecha','texto','pedido','leido'],
   Pedidos:['id','cliente','referencia','nota','carpeta','pdf','pdfnombre','modulos','procesos','creado','idsp'],
-  Clientes:['id','nombre','color'],Sectores:['id','nombre','personas','galpon'],Config:['clave','valor'],
+  Clientes:['id','nombre','color'],Sectores:['id','nombre','personas','galpon','avisar'],Config:['clave','valor'],
   Feriados:['fecha'],Cierres:['nombre','desde','hasta'],Usuarios:['nombre','codigo','rol','galpon','sector']};
 var SEED={"Clientes":[],"Sectores":[{"id":"diseno","nombre":"Diseño","personas":"","galpon":"1"},{"id":"corte","nombre":"Corte","personas":"","galpon":"1"},{"id":"filos","nombre":"Filos","personas":"","galpon":"1"},{"id":"cnc1","nombre":"CNC1","personas":"","galpon":"1"},{"id":"cnc2","nombre":"CNC2","personas":"","galpon":"1"},{"id":"lijado","nombre":"Lijado","personas":"","galpon":"1"},{"id":"pintura","nombre":"Pintura","personas":"","galpon":"1"},{"id":"regruesos-y-perchas","nombre":"Regruesos y perchas","personas":"","galpon":"1"},{"id":"madera-maciza","nombre":"Madera maciza","personas":"","galpon":"1"},{"id":"armado","nombre":"Armado","personas":"","galpon":"2"},{"id":"cc","nombre":"CC","personas":"","galpon":"2"},{"id":"enchapados","nombre":"Enchapados","personas":"","galpon":"1"}],"Config":[{"clave":"galpon_instalacion","valor":"1"}],"Feriados":[{"fecha":"2026-11-09"},{"fecha":"2026-11-23"},{"fecha":"2026-12-07"},{"fecha":"2026-12-08"},{"fecha":"2026-12-25"},{"fecha":"2027-01-01"},{"fecha":"2027-02-08"},{"fecha":"2027-02-09"},{"fecha":"2027-03-24"},{"fecha":"2027-03-26"},{"fecha":"2027-04-02"},{"fecha":"2027-05-01"},{"fecha":"2027-05-25"},{"fecha":"2027-06-21"},{"fecha":"2027-07-09"},{"fecha":"2027-08-16"},{"fecha":"2027-10-11"},{"fecha":"2027-11-20"},{"fecha":"2027-12-08"},{"fecha":"2027-12-25"}],"Cierres":[]};
 var PLANILLA='1YW9cMRJ2_MkRXAginqHhwIazTWZkeR3CNOdVhiqGEJI',SS_=null;
@@ -31,7 +31,7 @@ function ver_(){return PropertiesService.getScriptProperties().getProperty('v')|
 function tocar_(){PropertiesService.getScriptProperties().setProperty('v',String(new Date().getTime()))}
 function cod_(){var a='abcdefghjkmnpqrstuvwxyz23456789',c='';for(var i=0;i<6;i++)c+=a.charAt(Math.floor(Math.random()*a.length));return c}
 function cfg_(){var c={};leer_('Config').forEach(function(r){c[r.clave]=r.valor});return c}
-function galpones_(){var m={};leer_('Sectores').forEach(function(s){m[s.id]=String(s.galpon||'')});return{sec:m,inst:String(cfg_().galpon_instalacion||'')}}
+function galpones_(){var m={},av={},c=cfg_();leer_('Sectores').forEach(function(s){m[s.id]=String(s.galpon||'');av[s.id]=String(s.avisar||'')});av.inst=String(c.avisar_instalacion||'');return{sec:m,inst:String(c.galpon_instalacion||''),av:av}}
 function ambito_(u,t,G){
   var g=t.tipo==='inst'?G.inst:(G.sec[t.sector]||''),s=t.tipo==='inst'?'inst':(t.sector||'');
   return(g!==''&&g===String(u.galpon||''))||(!!u.sector&&u.sector===s);
@@ -39,7 +39,9 @@ function ambito_(u,t,G){
 /* la persona asignada a la tarea puede tildarla (salvo lectores) */
 function propia_(u,t){if(u.rol==='lector')return false;var n=String(u.nombre||'').trim().toLowerCase();return !!n&&String(t.quien||'').split(',').some(function(x){return x.trim().toLowerCase()===n})}
 /* encargados que reciben avisos de una tarea: los del galpón del sector (o del sector puntual) */
-function encargadosDe_(t,G){return leer_('Usuarios').filter(function(x){return x.rol==='encargado'&&ambito_(x,t,G)}).map(function(x){return x.nombre})}
+function encargadosDe_(t,G){var fijo=String((G.av||{})[t.tipo==='inst'?'inst':t.sector]||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x});
+  if(fijo.length){var us={};leer_('Usuarios').forEach(function(x){us[String(x.nombre).toLowerCase()]=x.nombre});return fijo.map(function(n){return us[n.toLowerCase()]}).filter(function(n){return n})}
+  return leer_('Usuarios').filter(function(x){return x.rol==='encargado'&&ambito_(x,t,G)}).map(function(x){return x.nombre})}
 function puede_(u,t,G){
   if(u.rol==='admin'||u.rol==='editor')return true;
   return u.rol==='encargado'&&ambito_(u,t,G);

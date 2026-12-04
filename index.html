@@ -110,6 +110,7 @@ dialog#cfg{padding-bottom:0}
 .tog[aria-pressed="true"]{background:hsl(var(--h) var(--ps) var(--pl));border-color:transparent;color:var(--pf);font-weight:600}
 .otro{display:flex;gap:6px;margin-top:6px}
 .crow{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px solid var(--line)}
+.crow .avisa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:2px}.crow .avisa .tog{font-size:12px;padding:2px 9px}
 .crow .names{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
 .crow .nm{width:118px}
 .crow .ops{display:flex;gap:4px}
@@ -887,8 +888,16 @@ function cRow(o){
   return '<div class="crow" data-id="'+esc(o.id||"")+'" data-fixed="'+fixed+'">'+
     '<input class="in sn" autocomplete="off" aria-label="Sector" placeholder="Nombre del sector" value="'+esc(o.nombre||"")+'"'+(fixed?" disabled":"")+'>'+
     '<div class="names">'+nombres(o.resp).map(nmBox).join("")+nmBox("")+'</div>'+
-    '<div class="ops">'+(fixed&&fixed!=="inst"?'':'<select class="in sg" aria-label="Galpón">'+[["","Sin galpón"],["1","Galpón 1"],["2","Galpón 2"]].map(function(x){return'<option value="'+x[0]+'"'+(String(o.g||"")===x[0]?" selected":"")+'>'+x[1]+'</option>'}).join("")+'</select>')+(fixed?'':'<button type="button" class="btn sm" data-op="up" aria-label="Subir sector">↑</button><button type="button" class="btn sm dan" data-op="rm" aria-label="Quitar sector">Quitar</button>')+'</div>'+(o.id||fixed?'<div class="sub avisa">Avisos al tildar: '+esc(avisaA(o.g,fixed==='inst'?'inst':o.id).join(', ')||'nadie (no hay encargado de ese galpón)')+'</div>':'')+'</div>';
+    '<div class="ops">'+(fixed&&fixed!=="inst"?'':'<select class="in sg" aria-label="Galpón">'+[["","Sin galpón"],["1","Galpón 1"],["2","Galpón 2"]].map(function(x){return'<option value="'+x[0]+'"'+(String(o.g||"")===x[0]?" selected":"")+'>'+x[1]+'</option>'}).join("")+'</select>')+(fixed?'':'<button type="button" class="btn sm" data-op="up" aria-label="Subir sector">↑</button><button type="button" class="btn sm dan" data-op="rm" aria-label="Quitar sector">Quitar</button>')+'</div>'+(fixed==='terc'||fixed==='otras'?'':avRow(o))+'</div>';
 }
+/* a quién avisa el sector cuando alguien tilda: elegido a mano, o automático (encargados del galpón) */
+function avRow(o){var sel=nombres(o.av).map(norm),us=(S.usuarios||[]).filter(function(u){return u.nombre});
+  return'<div class="avisa"><span class="sub" style="margin:0">Avisos al tildar:</span> '+us.map(function(u){return'<button type="button" class="tog" data-op="av" data-n="'+esc(u.nombre)+'" aria-pressed="'+(sel.indexOf(norm(u.nombre))>=0)+'" style="--h:210">'+esc(u.nombre)+'</button>'}).join("")+
+    ' <span class="sub av-auto" style="margin:0"></span></div>'}
+function avAuto(row){var b=row.querySelectorAll('[data-op="av"][aria-pressed="true"]'),s=row.querySelector(".av-auto");if(!s)return;
+  if(b.length){s.textContent="";return}var g=row.querySelector(".sg"),sid=row.dataset.fixed==="inst"?"inst":row.dataset.id;
+  var n=avisaA(g?g.value:"",sid);s.textContent=n.length?"Automático: "+n.join(", ")+" (encargado del galpón)":"Nadie: elegí a quién avisar o asigná el galpón"}
+function avSel(row){return[].map.call(row.querySelectorAll('[data-op="av"][aria-pressed="true"]'),function(b){return b.dataset.n}).join(", ")}
 function swatches(sel){return PAL.map(function(h){return'<button type="button" class="sw" data-c="'+h+'" aria-pressed="'+(h===sel)+'" aria-label="Color '+(PAL.indexOf(h)+1)+'" style="--c:'+h+'"></button>'}).join("")}
 function clRow(o){return'<div class="clrow" data-c="'+esc(o.c)+'"><button type="button" class="sw" data-op="pal" aria-label="Cambiar color" style="--c:'+esc(o.c)+'"></button>'+
   '<input class="in cn" autocomplete="off" aria-label="Cliente" placeholder="Nombre del cliente" value="'+esc(o.nombre||"")+'">'+
@@ -908,18 +917,20 @@ function ciRow(o){return'<div class="frow"><input class="in ci-n" autocomplete="
 function fRow(v,locked){return'<div class="frow"><input class="in fd" type="date" aria-label="Fecha del feriado" value="'+esc(v||"")+'"'+(locked?" disabled":"")+'>'+
   (locked?'<button type="button" class="btn sm" data-op="ed">Modificar</button>':'')+'<button type="button" class="btn sm dan" data-op="rmf">Eliminar</button></div>'}
 $("bCfg").addEventListener("click",function(){
-  $("cRows").innerHTML=cRow({fixed:"inst",nombre:"Instalación",resp:instDef(),g:gInst()})+cRow({fixed:"terc",nombre:"Instalación tercerizada",resp:tercDef()})+sectores().map(cRow).join("")+cRow({fixed:"otras",nombre:"Otras personas",resp:otras().join(", ")});
+  $("cRows").innerHTML=cRow({fixed:"inst",nombre:"Instalación",resp:instDef(),g:gInst(),av:(S.cfg&&S.cfg.avisarInst)||""})+cRow({fixed:"terc",nombre:"Instalación tercerizada",resp:tercDef()})+sectores().map(cRow).join("")+cRow({fixed:"otras",nombre:"Otras personas",resp:otras().join(", ")});
   $("cUsr").innerHTML=S.usuarios.map(uRow).join("");
   $("cCli").innerHTML=S.clis.map(clRow).join("")||'<div class="sub">No hay clientes cargados.</div>';
   $("cCie").innerHTML=cierres().map(ciRow).join("")||'<div class="sub">No hay cierres cargados.</div>';
   $("cFer").innerHTML=ferRaw().map(function(k){return fRow(k,true)}).join("")||'<div class="sub">No hay feriados cargados.</div>';
   $("dlGente").innerHTML=PL.map(function(n){return'<option value="'+esc(n)+'">'}).join("");
-  $("cSab").checked=sab();$("cErr").textContent="";$("cfg").showModal();
+  [].forEach.call($("cRows").children,avAuto);$("cSab").checked=sab();$("cErr").textContent="";$("cfg").showModal();
 });
 $("cRows").addEventListener("input",function(e){if(!e.target.classList.contains("nm"))return;var box=e.target.parentNode,last=box.lastElementChild;if(last.value.trim())box.insertAdjacentHTML("beforeend",nmBox(""))});
 $("cRows").addEventListener("focusout",function(e){if(!e.target.classList.contains("nm"))return;var box=e.target.parentNode;
   Array.prototype.slice.call(box.children).forEach(function(i){if(!i.value.trim()&&i!==box.lastElementChild)box.removeChild(i)})});
+$("cRows").addEventListener("change",function(e){if(e.target.classList.contains("sg"))avAuto(e.target.closest(".crow"))});
 $("cRows").addEventListener("click",function(e){var b=e.target.closest("[data-op]");if(!b)return;var row=b.closest(".crow");
+  if(b.dataset.op==="av"){b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed")!=="true"));avAuto(row);return}
   if(b.dataset.op==="rm")row.parentNode.removeChild(row);
   else if(b.dataset.op==="up"){var p=row.previousElementSibling;if(p&&!p.dataset.fixed)row.parentNode.insertBefore(row,p)}});
 $("cAddS").addEventListener("click",function(){var rows=$("cRows"),last=rows.lastElementChild;last.insertAdjacentHTML("beforebegin",cRow({}));last.previousElementSibling.querySelector(".sn").focus()});
@@ -943,15 +954,15 @@ $("cUsr").addEventListener("click",function(e){var b=e.target.closest("[data-op]
 $("cCan").addEventListener("click",function(){$("cfg").close()});
 $("cfgF").addEventListener("submit",function(e){
   e.preventDefault();if(!S.ready)return;
-  var secs=[],used={},inst="",terc="",otr=[],galI="";
+  var secs=[],used={},inst="",terc="",otr=[],galI="",avI="";
   Array.prototype.slice.call($("cRows").children).forEach(function(row){
     var ns=uniq(Array.prototype.slice.call(row.querySelectorAll(".nm")).map(function(i){return i.value.trim()}));
-    if(row.dataset.fixed==="inst"){inst=ns.join(", ");galI=row.querySelector(".sg").value;return}
+    if(row.dataset.fixed==="inst"){inst=ns.join(", ");galI=row.querySelector(".sg").value;avI=avSel(row);return}
     if(row.dataset.fixed==="terc"){terc=ns.join(", ");return}
     if(row.dataset.fixed==="otras"){otr=ns;return}
     var nombre=row.querySelector(".sn").value.trim();if(!nombre)return;
     var id=row.dataset.id||slug(nombre),base=id,i=2;while(used[id]){id=base+"-"+i;i++}used[id]=1;
-    secs.push({id:id,nombre:nombre,resp:ns.join(", "),g:row.querySelector(".sg").value});
+    secs.push({id:id,nombre:nombre,resp:ns.join(", "),g:row.querySelector(".sg").value,av:avSel(row)});
   });
   if(!secs.length){$("cErr").textContent="Dejá al menos un sector con nombre.";return}
   var fer=uniq(Array.prototype.slice.call($("cFer").querySelectorAll(".fd")).map(function(i){return i.value}).filter(function(v){return/^\d{4}-\d{2}-\d{2}$/.test(v)})).sort();
@@ -970,7 +981,7 @@ $("cfgF").addEventListener("submit",function(e){
   if(!badU&&!adm)badU="Tiene que quedar al menos un usuario que administre.";
   if(!badU&&!mio)badU="No podés quitarte ni cambiarte el nombre a vos mismo desde acá.";
   if(badU){tabCfg("Usuarios");$("cErr").textContent=badU;return}
-  api("config",{sectores:secs,instaladores:inst,terceros:terc,personas:otr,feriados:fer,cierres:cie,galponInst:galI,sabados:$("cSab").checked?"1":"",clientes:cls,usuarios:usr,mio:mio}).then(function(){CODE=mio;try{localStorage.setItem("pl-cod",CODE)}catch(e){}$("cfg").close();toast("Configuración guardada")},
+  api("config",{sectores:secs,instaladores:inst,terceros:terc,personas:otr,feriados:fer,cierres:cie,galponInst:galI,avisarInst:avI,sabados:$("cSab").checked?"1":"",clientes:cls,usuarios:usr,mio:mio}).then(function(){CODE=mio;try{localStorage.setItem("pl-cod",CODE)}catch(e){}$("cfg").close();toast("Configuración guardada")},
     function(er){$("cErr").textContent=(er&&er.message)||"No se pudo guardar. Probá de nuevo."});
 });
 

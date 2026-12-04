@@ -100,6 +100,7 @@ dialog#cfg{padding-bottom:0}
 .tog[aria-pressed="true"]{background:hsl(var(--h) var(--ps) var(--pl));border-color:transparent;color:var(--pf);font-weight:600}
 .otro{display:flex;gap:6px;margin-top:6px}
 .crow{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px solid var(--line)}
+.crow .avisa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:2px}.crow .avisa .tog{font-size:12px;padding:2px 9px}
 .crow .names{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
 .crow .nm{width:118px}
 .crow .ops{display:flex;gap:4px}

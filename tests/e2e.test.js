@@ -90,7 +90,11 @@ function rutas(p){return p.route('**/*',r=>{const u=r.request().url();
   // configuración: a quién avisa cada sector; módulos solo en Armado
   await p.click('#bCfg');await p.waitForTimeout(300);
   const av=await p.$$eval('#cRows .crow',rs=>rs.map(r=>(r.querySelector('.sn').value||'')+'='+((r.querySelector('.avisa')||{}).textContent||'')));
-  assert(av.some(x=>/^Armado=.*Persona 3/.test(x)),av.join(' | '));await p.keyboard.press('Escape');await p.waitForTimeout(200);
+  assert(av.some(x=>/^Armado=.*Automático: Persona 3/.test(x)),av.join(' | '));
+  await p.click('#cTabs [data-t="Sectores"]');await p.click('#cRows .crow:has(.sn[value="Diseño"]) [data-op="av"][data-n="Luciano"]');
+  assert(/^\s*$/.test(await p.$eval('#cRows .crow:has(.sn[value="Diseño"]) .av-auto',e=>e.textContent)));
+  await p.click('#cfgF button[type="submit"]');await p.waitForTimeout(800);
+  const SE=sheets.find(x=>x.name==='Sectores').d;assert.strictEqual(SE.find(r=>r[0]==='diseno')[SE[0].indexOf('avisar')],'Luciano','guarda a quién avisa');
   await p.click('[data-view="ped"]');await p.click('tr[data-pid] [data-act="vped"]');await p.click('#pdlg tr[data-tid]:has-text("Corte")');await p.waitForTimeout(300);
   assert(await p.$eval('#fModW',e=>e.hidden),'sin módulos fuera de Armado');await p.selectOption('#fSec','armado');assert(!(await p.$eval('#fModW',e=>e.hidden)));await p.click('#bCan');
   const p2=await ctx.newPage();await rutas(p2);await p2.goto(URL+'?u=enc123');await p2.waitForTimeout(1200);
