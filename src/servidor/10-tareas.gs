@@ -8,9 +8,9 @@ function marcar_(u,d){
   else if(hecha)ms.forEach(function(x){x.h=true});
   var ant=modsTxt_(prev.modulos);ms=modsMerge_(ant,modsTxt_(ms),u);
   var era=si_(prev.hecha),fin=hecha?(era&&prev.terminada_el?[prev.terminada_el,prev.terminada_por]:[ahora_(),u.nombre]):['',''];
-  sh.getRange(row,head.indexOf('hecha')+1,1,1).setNumberFormat('@').setValues([[hecha?'SI':'']]);
-  sh.getRange(row,head.indexOf('terminada_el')+1,1,2).setNumberFormat('@').setValues([fin]);
-  if(ms.length)sh.getRange(row,head.indexOf('modulos')+1,1,1).setNumberFormat('@').setValues([[modsTxt_(ms)]]);
+  /* una sola escritura de la fila: cada llamada a la planilla cuesta tiempo */
+  var o={};head.forEach(function(h){o[h]=prev[h]});o.hecha=hecha?'SI':'';o.terminada_el=fin[0];o.terminada_por=fin[1];if(ms.length)o.modulos=modsTxt_(ms);
+  sh.getRange(row,1,1,head.length).setNumberFormat('@').setValues([head.map(function(h){return o[h]==null?'':String(o[h])})]);
   var det=(d.mod!==undefined&&d.mod!==null)?'Módulo '+d.mod+(d.hecho?' terminado':' desmarcado'):(hecha?'Terminada':'Desmarcada como terminada');
   if(d.mod!==undefined&&d.mod!==null&&hecha!==era)det+=hecha?' · tarea terminada':' · tarea vuelve a pendiente';
   log_(u,'marcar',prev,queEs_(prev)+' · '+det);

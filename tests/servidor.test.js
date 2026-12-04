@@ -94,4 +94,6 @@ const antes=JSON.stringify(sheets.map(s=>s.d));app.instalar();assert.strictEqual
  assert.strictEqual(app.api({u:cod,a:'cargar'}).datos.avisos.length,n0+1,'Diseño avisa a Luciano');
  assert.strictEqual(app.api({u:'enc111',a:'cargar'}).datos.avisos.filter(a=>/OC 999/.test(a.texto)).length,0,'y no al encargado del galpón');
 }
+{const t=app.api({u:cod,a:'cargar'}).datos.tareas.find(x=>x.tipo==='prod'&&!x.hecho);const x=app.api({u:cod,a:'hecho',d:{id:t.id,hecho:true,liviano:true}});
+ assert(x.ok&&!x.datos,'tilde liviano sin datos');assert(app.api({u:cod,a:'cargar'}).datos.tareas.find(y=>y.id===t.id).hecho);}
 console.log('TODO OK',app.api({u:cod,a:'cargar'}).datos.tareas.length);

@@ -527,7 +527,7 @@ function pintarAtrasos(){var all=atrasadas(),f=S.lf,ps={},ss={};
     '<div class="acts"><button type="button" class="btn pri" data-lc="1">Cerrar</button></div>'}
 function terminarAtrasada(id){var t=(S.tareas||[]).filter(function(x){return x.id===id})[0];if(!t)return;var pm=t.mods;
   t.hecho=true;if(t.mods)t.mods=modsTxt(modsDe(t).map(function(m){m.h=true;return m}));render();pintarAtrasos();
-  api("hecho",{id:id,hecho:true}).then(function(){if($("ldlg").open)pintarAtrasos()},function(){t.hecho=false;t.mods=pm;render();if($("ldlg").open)pintarAtrasos();toast("No se pudo marcar la tarea.")})}
+  api("hecho",{id:id,hecho:true,liviano:true}).then(function(){if($("ldlg").open)pintarAtrasos()},function(){t.hecho=false;t.mods=pm;render();if($("ldlg").open)pintarAtrasos();toast("No se pudo marcar la tarea.")})}
 $("lateBar").addEventListener("click",function(e){if(e.target.closest("[data-late]"))abrirAtrasos()});
 $("ldlg").addEventListener("change",function(e){if(e.target.id==="lfP")S.lf.p=e.target.value;else if(e.target.id==="lfS")S.lf.s=e.target.value;else return;pintarAtrasos()});
 $("ldlg").addEventListener("click",function(e){if(e.target.closest("[data-lc]")){$("ldlg").close();return}
@@ -671,7 +671,7 @@ function modsHtml(t,pm){var ms=modsDe(t);if(!ms.length)return"";
 function toggleMod(id,m){var t=S.tareas.filter(function(x){return x.id===id})[0];if(!t)return;
   var ms=modsDe(t),x=ms.filter(function(y){return y.m===m})[0];if(!x)return;var pm=t.mods,ph=t.hecho;
   x.h=!x.h;t.mods=modsTxt(ms);t.hecho=ms.every(function(y){return y.h});render();
-  api("hecho",{id:id,mod:m,hecho:x.h}).then(function(){},function(){t.mods=pm;t.hecho=ph;render();toast("No se pudo marcar el módulo.")})}
+  api("hecho",{id:id,mod:m,hecho:x.h,liviano:true}).then(function(){},function(){t.mods=pm;t.hecho=ph;render();toast("No se pudo marcar el módulo.")})}
 function modRows(a,b){var rows=[];
   S.tareas.filter(function(t){return t.tipo==="prod"&&pasa(t)&&(t.hasta||t.desde)>=a&&t.desde<=b&&(modsDe(t).length||t.sector==="armado")}).forEach(function(t){
     var ms=modsDe(t);if(!ms.length)rows.push({t:t,m:null});else ms.forEach(function(m){rows.push({t:t,m:m})})});
@@ -887,7 +887,7 @@ $("grid").addEventListener("click",function(e){
   var pr=e.target.closest("tr[data-pid]");if(pr&&!e.target.closest("a")){abrirPed(pr.dataset.pid);return}
   var hx=e.target.closest("[data-hecho]");
   if(hx){var th=S.tareas.filter(function(x){return x.id===hx.dataset.hecho})[0];
-    if(th){var nv=!th.hecho;th.hecho=nv;if(nv&&th.mods)th.mods=modsTxt(modsDe(th).map(function(m){m.h=true;return m}));render();api("hecho",{id:th.id,hecho:nv}).then(function(){},function(){th.hecho=!nv;render();toast("No se pudo marcar la tarea.")})}
+    if(th){var nv=!th.hecho;th.hecho=nv;if(nv&&th.mods)th.mods=modsTxt(modsDe(th).map(function(m){m.h=true;return m}));render();api("hecho",{id:th.id,hecho:nv,liviano:true}).then(function(){},function(){th.hecho=!nv;render();toast("No se pudo marcar la tarea.")})}
     return}
   var c=e.target.closest(".chip"),a=e.target.closest(".add");
   if(!c)c=e.target.closest("tr[data-id]");

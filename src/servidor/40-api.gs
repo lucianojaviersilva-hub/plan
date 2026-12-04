@@ -18,6 +18,7 @@ function guardarConfig_(d){
   escribir_('Usuarios',us);
 }
 function api_(req){
+  MEMO_={};
   try{
     req=req||{};var cod=String(req.u||'').trim().toLowerCase();
     var u=cod?leer_('Usuarios').filter(function(x){return String(x.codigo).toLowerCase()===cod})[0]:null;
@@ -42,6 +43,7 @@ function api_(req){
       else throw new Error('Acción desconocida.');
       tocar_();
     }finally{lock.releaseLock()}
+    if(d&&d.liviano)return{ok:true};/* el tilde no necesita devolver toda la planilla: la pantalla ya lo muestra */
     return{ok:true,datos:datos_(u)};
   }catch(e){var m=String((e&&e.message)||e);return{ok:false,err:m==='permiso'?'permiso':'error',msg:m}}
 }

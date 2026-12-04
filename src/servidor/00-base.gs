@@ -10,7 +10,10 @@ var PLANILLA='1YW9cMRJ2_MkRXAginqHhwIazTWZkeR3CNOdVhiqGEJI',SS_=null;
 function ss_(){return SS_||(SS_=SpreadsheetApp.openById(PLANILLA))}
 function txt_(v){if(v instanceof Date)return Utilities.formatDate(v,ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd');return v==null?'':String(v).trim()}
 function si_(v){return String(v||'').toUpperCase()==='SI'}
-function leer_(tab){
+/* las hojas chicas (usuarios, config, sectores…) se leen una sola vez por pedido al servidor */
+var MEMO_={},CHICAS_={Usuarios:1,Config:1,Sectores:1,Clientes:1,Feriados:1,Cierres:1};
+function leer_(tab){if(CHICAS_[tab]){if(!MEMO_[tab])MEMO_[tab]=leerHoja_(tab);return MEMO_[tab].map(function(o){var c={};for(var k in o)c[k]=o[k];return c})}return leerHoja_(tab)}
+function leerHoja_(tab){
   var sh=ss_().getSheetByName(tab);if(!sh)return[];
   var vals=sh.getDataRange().getValues();if(vals.length<2)return[];
   var head=vals[0].map(txt_),out=[];
@@ -18,7 +21,7 @@ function leer_(tab){
   return out;
 }
 function fila_(tab,o){return TABS[tab].map(function(h){return o[h]==null?'':String(o[h])})}
-function escribir_(tab,rows){
+function escribir_(tab,rows){delete MEMO_[tab];
   var ss=ss_(),sh=ss.getSheetByName(tab)||ss.insertSheet(tab),head=TABS[tab];
   var data=[head].concat(rows.map(function(o){return fila_(tab,o)})),n=data.length,last=sh.getLastRow();
   if(sh.getMaxRows()<n)sh.insertRowsAfter(sh.getMaxRows(),n-sh.getMaxRows());

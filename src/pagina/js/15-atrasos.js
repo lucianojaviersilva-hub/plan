@@ -35,7 +35,7 @@ function pintarAtrasos(){var all=atrasadas(),f=S.lf,ps={},ss={};
     '<div class="acts"><button type="button" class="btn pri" data-lc="1">Cerrar</button></div>'}
 function terminarAtrasada(id){var t=(S.tareas||[]).filter(function(x){return x.id===id})[0];if(!t)return;var pm=t.mods;
   t.hecho=true;if(t.mods)t.mods=modsTxt(modsDe(t).map(function(m){m.h=true;return m}));render();pintarAtrasos();
-  api("hecho",{id:id,hecho:true}).then(function(){if($("ldlg").open)pintarAtrasos()},function(){t.hecho=false;t.mods=pm;render();if($("ldlg").open)pintarAtrasos();toast("No se pudo marcar la tarea.")})}
+  api("hecho",{id:id,hecho:true,liviano:true}).then(function(){if($("ldlg").open)pintarAtrasos()},function(){t.hecho=false;t.mods=pm;render();if($("ldlg").open)pintarAtrasos();toast("No se pudo marcar la tarea.")})}
 $("lateBar").addEventListener("click",function(e){if(e.target.closest("[data-late]"))abrirAtrasos()});
 $("ldlg").addEventListener("change",function(e){if(e.target.id==="lfP")S.lf.p=e.target.value;else if(e.target.id==="lfS")S.lf.s=e.target.value;else return;pintarAtrasos()});
 $("ldlg").addEventListener("click",function(e){if(e.target.closest("[data-lc]")){$("ldlg").close();return}

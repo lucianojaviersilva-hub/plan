@@ -92,7 +92,7 @@ $("grid").addEventListener("click",function(e){
   var pr=e.target.closest("tr[data-pid]");if(pr&&!e.target.closest("a")){abrirPed(pr.dataset.pid);return}
   var hx=e.target.closest("[data-hecho]");
   if(hx){var th=S.tareas.filter(function(x){return x.id===hx.dataset.hecho})[0];
-    if(th){var nv=!th.hecho;th.hecho=nv;if(nv&&th.mods)th.mods=modsTxt(modsDe(th).map(function(m){m.h=true;return m}));render();api("hecho",{id:th.id,hecho:nv}).then(function(){},function(){th.hecho=!nv;render();toast("No se pudo marcar la tarea.")})}
+    if(th){var nv=!th.hecho;th.hecho=nv;if(nv&&th.mods)th.mods=modsTxt(modsDe(th).map(function(m){m.h=true;return m}));render();api("hecho",{id:th.id,hecho:nv,liviano:true}).then(function(){},function(){th.hecho=!nv;render();toast("No se pudo marcar la tarea.")})}
     return}
   var c=e.target.closest(".chip"),a=e.target.closest(".add");
   if(!c)c=e.target.closest("tr[data-id]");

@@ -14,7 +14,7 @@ function modsHtml(t,pm){var ms=modsDe(t);if(!ms.length)return"";
 function toggleMod(id,m){var t=S.tareas.filter(function(x){return x.id===id})[0];if(!t)return;
   var ms=modsDe(t),x=ms.filter(function(y){return y.m===m})[0];if(!x)return;var pm=t.mods,ph=t.hecho;
   x.h=!x.h;t.mods=modsTxt(ms);t.hecho=ms.every(function(y){return y.h});render();
-  api("hecho",{id:id,mod:m,hecho:x.h}).then(function(){},function(){t.mods=pm;t.hecho=ph;render();toast("No se pudo marcar el módulo.")})}
+  api("hecho",{id:id,mod:m,hecho:x.h,liviano:true}).then(function(){},function(){t.mods=pm;t.hecho=ph;render();toast("No se pudo marcar el módulo.")})}
 function modRows(a,b){var rows=[];
   S.tareas.filter(function(t){return t.tipo==="prod"&&pasa(t)&&(t.hasta||t.desde)>=a&&t.desde<=b&&(modsDe(t).length||t.sector==="armado")}).forEach(function(t){
     var ms=modsDe(t);if(!ms.length)rows.push({t:t,m:null});else ms.forEach(function(m){rows.push({t:t,m:m})})});

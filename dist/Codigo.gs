@@ -10,7 +10,10 @@ var PLANILLA='1YW9cMRJ2_MkRXAginqHhwIazTWZkeR3CNOdVhiqGEJI',SS_=null;
 function ss_(){return SS_||(SS_=SpreadsheetApp.openById(PLANILLA))}
 function txt_(v){if(v instanceof Date)return Utilities.formatDate(v,ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd');return v==null?'':String(v).trim()}
 function si_(v){return String(v||'').toUpperCase()==='SI'}
-function leer_(tab){
+/* las hojas chicas (usuarios, config, sectores…) se leen una sola vez por pedido al servidor */
+var MEMO_={},CHICAS_={Usuarios:1,Config:1,Sectores:1,Clientes:1,Feriados:1,Cierres:1};
+function leer_(tab){if(CHICAS_[tab]){if(!MEMO_[tab])MEMO_[tab]=leerHoja_(tab);return MEMO_[tab].map(function(o){var c={};for(var k in o)c[k]=o[k];return c})}return leerHoja_(tab)}
+function leerHoja_(tab){
   var sh=ss_().getSheetByName(tab);if(!sh)return[];
   var vals=sh.getDataRange().getValues();if(vals.length<2)return[];
   var head=vals[0].map(txt_),out=[];
@@ -18,7 +21,7 @@ function leer_(tab){
   return out;
 }
 function fila_(tab,o){return TABS[tab].map(function(h){return o[h]==null?'':String(o[h])})}
-function escribir_(tab,rows){
+function escribir_(tab,rows){delete MEMO_[tab];
   var ss=ss_(),sh=ss.getSheetByName(tab)||ss.insertSheet(tab),head=TABS[tab];
   var data=[head].concat(rows.map(function(o){return fila_(tab,o)})),n=data.length,last=sh.getLastRow();
   if(sh.getMaxRows()<n)sh.insertRowsAfter(sh.getMaxRows(),n-sh.getMaxRows());
@@ -61,9 +64,9 @@ function marcar_(u,d){
   else if(hecha)ms.forEach(function(x){x.h=true});
   var ant=modsTxt_(prev.modulos);ms=modsMerge_(ant,modsTxt_(ms),u);
   var era=si_(prev.hecha),fin=hecha?(era&&prev.terminada_el?[prev.terminada_el,prev.terminada_por]:[ahora_(),u.nombre]):['',''];
-  sh.getRange(row,head.indexOf('hecha')+1,1,1).setNumberFormat('@').setValues([[hecha?'SI':'']]);
-  sh.getRange(row,head.indexOf('terminada_el')+1,1,2).setNumberFormat('@').setValues([fin]);
-  if(ms.length)sh.getRange(row,head.indexOf('modulos')+1,1,1).setNumberFormat('@').setValues([[modsTxt_(ms)]]);
+  /* una sola escritura de la fila: cada llamada a la planilla cuesta tiempo */
+  var o={};head.forEach(function(h){o[h]=prev[h]});o.hecha=hecha?'SI':'';o.terminada_el=fin[0];o.terminada_por=fin[1];if(ms.length)o.modulos=modsTxt_(ms);
+  sh.getRange(row,1,1,head.length).setNumberFormat('@').setValues([head.map(function(h){return o[h]==null?'':String(o[h])})]);
   var det=(d.mod!==undefined&&d.mod!==null)?'Módulo '+d.mod+(d.hecho?' terminado':' desmarcado'):(hecha?'Terminada':'Desmarcada como terminada');
   if(d.mod!==undefined&&d.mod!==null&&hecha!==era)det+=hecha?' · tarea terminada':' · tarea vuelve a pendiente';
   log_(u,'marcar',prev,queEs_(prev)+' · '+det);
@@ -226,6 +229,7 @@ function guardarConfig_(d){
   escribir_('Usuarios',us);
 }
 function api_(req){
+  MEMO_={};
   try{
     req=req||{};var cod=String(req.u||'').trim().toLowerCase();
     var u=cod?leer_('Usuarios').filter(function(x){return String(x.codigo).toLowerCase()===cod})[0]:null;
@@ -250,6 +254,7 @@ function api_(req){
       else throw new Error('Acción desconocida.');
       tocar_();
     }finally{lock.releaseLock()}
+    if(d&&d.liviano)return{ok:true};/* el tilde no necesita devolver toda la planilla: la pantalla ya lo muestra */
     return{ok:true,datos:datos_(u)};
   }catch(e){var m=String((e&&e.message)||e);return{ok:false,err:m==='permiso'?'permiso':'error',msg:m}}
 }
