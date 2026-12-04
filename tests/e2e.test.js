@@ -87,6 +87,12 @@ function rutas(p){return p.route('**/*',r=>{const u=r.request().url();
   assert(late>=1,'muestra el cartel de atrasadas');await p.click('#bPrev');await p.click('#bPrev');await p.waitForTimeout(300);assert(await p.$('.chip.late:has-text("Atrasada")'),'chip en rojo');
   if(late){await p.click('#lateBar [data-late]');assert.strictEqual(await p.$$eval('#ldlg tr[data-tid]',a=>a.length),late);await p.click('#ldlg [data-lc]')}
   console.log('  atrasadas en el fixture:',late);
+  // configuración: a quién avisa cada sector; módulos solo en Armado
+  await p.click('#bCfg');await p.waitForTimeout(300);
+  const av=await p.$$eval('#cRows .crow',rs=>rs.map(r=>(r.querySelector('.sn').value||'')+'='+((r.querySelector('.avisa')||{}).textContent||'')));
+  assert(av.some(x=>/^Armado=.*Persona 3/.test(x)),av.join(' | '));await p.keyboard.press('Escape');await p.waitForTimeout(200);
+  await p.click('[data-view="ped"]');await p.click('tr[data-pid] [data-act="vped"]');await p.click('#pdlg tr[data-tid]:has-text("Corte")');await p.waitForTimeout(300);
+  assert(await p.$eval('#fModW',e=>e.hidden),'sin módulos fuera de Armado');await p.selectOption('#fSec','armado');assert(!(await p.$eval('#fModW',e=>e.hidden)));await p.click('#bCan');
   const p2=await ctx.newPage();await rutas(p2);await p2.goto(URL+'?u=enc123');await p2.waitForTimeout(1200);
   assert(await p2.$eval('#avdlg',d=>d.open),'le aparece el aviso');await p2.click('#avOk');await p2.waitForTimeout(600);
   assert.strictEqual(AV()[1][6],'SI');await p2.reload();await p2.waitForTimeout(1200);assert(!(await p2.$eval('#avdlg',d=>d.open)));

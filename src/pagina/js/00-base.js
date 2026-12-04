@@ -47,7 +47,10 @@ function gDe(t){if(t.tipo==="inst")return gInst();var s=sec(t.sector);return s?S
 function sDe(t){return t.tipo==="inst"?"inst":(t.sector||"")}
 function enAmbito(g,sid){var u=S.user;if(!u)return false;return(String(g||"")!==""&&String(u.galpon||"")===String(g))||(!!u.sector&&u.sector===sid)}
 function puede(g,sid){var u=S.user;if(!u)return false;if(u.rol==="admin"||u.rol==="editor")return true;return u.rol==="encargado"&&enAmbito(g,sid)}
-function puedeMarcar(t){var u=S.user;return!!u&&S.ready&&(puede(gDe(t),sDe(t))||(u.rol==="marcador"&&enAmbito(gDe(t),sDe(t))))}
+function propia(t){var u=S.user;if(!u||u.rol==="lector")return false;var n=norm(u.nombre);return!!n&&nombres(t.quien).some(function(x){return norm(x)===n})}
+function puedeMarcar(t){var u=S.user;return!!u&&S.ready&&(puede(gDe(t),sDe(t))||(u.rol==="marcador"&&enAmbito(gDe(t),sDe(t)))||propia(t))}
+/* encargados que reciben el aviso cuando se tilda una tarea del sector */
+function avisaA(g,sid){return(S.gente||[]).filter(function(x){return x.rol==="encargado"&&((String(g||"")!==""&&String(x.galpon||"")===String(g))||(!!x.sector&&x.sector===sid))}).map(function(x){return x.nombre})}
 function enGal(g,sid){if(!S.gal)return true;if(S.gal.indexOf("s:")===0)return sid===S.gal.slice(2);return sid==="inst"||String(g||"")===""||String(g)===S.gal}
 function pasaCli(t){return!S.cli||norm(cliente(t))===S.cli}
 function pasa(t){return(!S.cli||norm(cliente(t))===S.cli)&&enGal(gDe(t),sDe(t))}

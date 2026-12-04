@@ -71,4 +71,18 @@ const antes=JSON.stringify(sheets.map(s=>s.d));app.instalar();assert.strictEqual
  assert(/crear:Armado/.test(det)&&/Módulo M1 terminado/.test(det)&&/fecha 2026-11-20 al 2026-11-21 → 2026-11-22/.test(det)&&/quién Persona 2 → Persona 3/.test(det)&&/terminada/.test(det)&&/crear pedido/.test(det),det);
  x=app.api({u:cod,a:'hecho',d:{id:tk.id,hecho:false}});t2=x.datos.tareas.find(t=>t.id===tk.id);assert.strictEqual(t2.finEl,'');
 }
+// cada armador tilda lo suyo y se avisa al encargado del galpón (armado = galpón 2 -> Enc2)
+{us.push({nombre:'Persona 4',codigo:'arm555',rol:'marcador',galpon:'',sector:''});cfg.usuarios=us;assert(app.api({u:cod,a:'config',d:cfg}).ok);
+ let x=app.api({u:cod,a:'tarea',d:{id:'',t:{tipo:'prod',cliente:'Cliente 9',ref:'OC 888',sector:'armado',quien:'Persona 4',desde:'2026-11-23',hasta:'2026-11-23',mods:[{m:'M1',h:false},{m:'M2',h:false}]}}});
+ const tk=x.datos.tareas.find(t=>t.ref==='OC 888'),otra=x.datos.tareas.find(t=>t.sector==='corte'&&!/Persona 4/.test(t.quien||''));
+ const AV=()=>app.api({u:'enc222',a:'cargar'}).datos.avisos;const n0=AV().length;
+ assert(app.api({u:'arm555',a:'hecho',d:{id:tk.id,mod:'M1',hecho:true}}).ok,'tilda su propio módulo');
+ assert(app.api({u:'arm555',a:'hecho',d:{id:tk.id,mod:'M2',hecho:true}}).ok);
+ assert.strictEqual(app.api({u:'arm555',a:'hecho',d:{id:otra.id,hecho:true}}).err,'permiso','no tilda tareas ajenas');
+ const av=AV();assert.strictEqual(av.length,n0+1,'un solo aviso que junta los dos tildes');const last=av[av.length-1].texto;
+ assert(/OC 888/.test(last)&&/Módulo M1 terminado/.test(last)&&/Módulo M2 terminado/.test(last)&&/tarea terminada/.test(last),last);
+ assert.strictEqual(app.api({u:'enc111',a:'cargar'}).datos.avisos.filter(a=>/OC 888/.test(a.texto)).length,0,'galpón 1 no se entera de armado');
+ const mine=app.api({u:'arm555',a:'cargar'}).datos.avisos.length;assert.strictEqual(mine,0);
+ assert(app.api({u:'enc222',a:'hecho',d:{id:tk.id,hecho:false}}).ok);assert.strictEqual(AV().length,n0+1,'el encargado no se avisa a sí mismo');
+}
 console.log('TODO OK',app.api({u:cod,a:'cargar'}).datos.tareas.length);

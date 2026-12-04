@@ -394,7 +394,10 @@ function gDe(t){if(t.tipo==="inst")return gInst();var s=sec(t.sector);return s?S
 function sDe(t){return t.tipo==="inst"?"inst":(t.sector||"")}
 function enAmbito(g,sid){var u=S.user;if(!u)return false;return(String(g||"")!==""&&String(u.galpon||"")===String(g))||(!!u.sector&&u.sector===sid)}
 function puede(g,sid){var u=S.user;if(!u)return false;if(u.rol==="admin"||u.rol==="editor")return true;return u.rol==="encargado"&&enAmbito(g,sid)}
-function puedeMarcar(t){var u=S.user;return!!u&&S.ready&&(puede(gDe(t),sDe(t))||(u.rol==="marcador"&&enAmbito(gDe(t),sDe(t))))}
+function propia(t){var u=S.user;if(!u||u.rol==="lector")return false;var n=norm(u.nombre);return!!n&&nombres(t.quien).some(function(x){return norm(x)===n})}
+function puedeMarcar(t){var u=S.user;return!!u&&S.ready&&(puede(gDe(t),sDe(t))||(u.rol==="marcador"&&enAmbito(gDe(t),sDe(t)))||propia(t))}
+/* encargados que reciben el aviso cuando se tilda una tarea del sector */
+function avisaA(g,sid){return(S.gente||[]).filter(function(x){return x.rol==="encargado"&&((String(g||"")!==""&&String(x.galpon||"")===String(g))||(!!x.sector&&x.sector===sid))}).map(function(x){return x.nombre})}
 function enGal(g,sid){if(!S.gal)return true;if(S.gal.indexOf("s:")===0)return sid===S.gal.slice(2);return sid==="inst"||String(g||"")===""||String(g)===S.gal}
 function pasaCli(t){return!S.cli||norm(cliente(t))===S.cli}
 function pasa(t){return(!S.cli||norm(cliente(t))===S.cli)&&enGal(gDe(t),sDe(t))}
@@ -811,7 +814,7 @@ function openTask(t,isNew){
   $("fTipo").value=t.tipo||"prod";$("fTerc").value=t.terc?"1":"0";$("fSec").value=t.sector||secsE[0].id;if($("fSec").selectedIndex<0)$("fSec").selectedIndex=0;
   var p=partes(t);fillCli(p.c);$("fRef").value=p.r;
   $("fDesde").value=t.desde;$("fHasta").value=t.hasta||t.desde;$("fNota").value=t.nota||"";$("fOtro").value="";
-  S.editMods=modsDe(t);$("fMod").value=S.editMods.map(function(m){return m.m}).join(", ");$("fModW").hidden=(t.tipo||"prod")==="inst";pedForm(t);
+  S.editMods=modsDe(t);$("fMod").value=S.editMods.map(function(m){return m.m}).join(", ");modVis((t.tipo||"prod"),t.sector||$("fSec").value);pedForm(t);
   S.sel=nombres(t.quien);S.defSel="";if(isNew)applyDef();else drawTogs();
   var seen={};$("dlTrab").innerHTML=S.tareas.map(function(x){return partes(x).r}).filter(function(x){if(!x||seen[x])return false;seen[x]=1;return true}).slice(0,150).map(function(x){return'<option value="'+esc(x)+'">'}).join("");
   $("fSecW").hidden=$("fTipo").value==="inst";$("fTercW").hidden=$("fTipo").value!=="inst";$("fErr").textContent="";
@@ -819,9 +822,11 @@ function openTask(t,isNew){
   $("bDel").hidden=isNew||!ok;$("bDel").textContent="Eliminar";$("bSave").hidden=!ok;
   $("dlg").showModal();
 }
-$("fTipo").addEventListener("change",function(){$("fSecW").hidden=this.value==="inst";$("fModW").hidden=this.value==="inst";pickerMods();$("fTercW").hidden=this.value!=="inst";$("fConfW").hidden=this.value!=="inst";cambioDef()});
+$("fTipo").addEventListener("change",function(){$("fSecW").hidden=this.value==="inst";modVis(this.value,$("fSec").value);pickerMods();$("fTercW").hidden=this.value!=="inst";$("fConfW").hidden=this.value!=="inst";cambioDef()});
 $("fTerc").addEventListener("change",cambioDef);
-$("fSec").addEventListener("change",cambioDef);
+$("fSec").addEventListener("change",function(){modVis($("fTipo").value,this.value);pickerMods();cambioDef()});
+/* los módulos se asignan solo en Armado */
+function modVis(tipo,sec){$("fModW").hidden=!(tipo==="prod"&&sec==="armado")}
 $("bCan").addEventListener("click",function(){$("dlg").close()});
 $("frm").addEventListener("submit",function(e){
   e.preventDefault();if(!S.ready)return;addOtro();var prevT=S.editId?Object.assign({},(S.todas||[]).filter(function(x){return x.id===S.editId})[0]||{}):null;
@@ -829,7 +834,7 @@ $("frm").addEventListener("submit",function(e){
   var d={tipo:$("fTipo").value,cliente:cli,ref:ref,trabajo:cli+(ref?": "+ref:""),quien:S.sel.join(", "),desde:$("fDesde").value,hasta:$("fHasta").value||$("fDesde").value,nota:$("fNota").value.trim()};
   if(d.tipo==="prod")d.sector=$("fSec").value;else{d.conf=$("fConf").checked;d.terc=$("fTerc").value==="1"}
   d.hecho=$("fHec").checked;
-  if(d.tipo==="prod"){var pv={};(S.editMods||[]).forEach(function(m){pv[m.m.toLowerCase()]=m.h});
+  if(d.tipo==="prod"&&d.sector!=="armado"){d.mods=undefined}else if(d.tipo==="prod"){var pv={};(S.editMods||[]).forEach(function(m){pv[m.m.toLowerCase()]=m.h});
     var ms=parseMods($("fMod").value).map(function(m){return{m:m,h:d.hecho||!!pv[m.toLowerCase()]}});
     if(ms.length&&ms.every(function(m){return m.h}))d.hecho=true;d.mods=modsTxt(ms)}else d.mods="";
   if(!cli){$("fErr").textContent="Elegí el cliente.";return}
@@ -882,7 +887,7 @@ function cRow(o){
   return '<div class="crow" data-id="'+esc(o.id||"")+'" data-fixed="'+fixed+'">'+
     '<input class="in sn" autocomplete="off" aria-label="Sector" placeholder="Nombre del sector" value="'+esc(o.nombre||"")+'"'+(fixed?" disabled":"")+'>'+
     '<div class="names">'+nombres(o.resp).map(nmBox).join("")+nmBox("")+'</div>'+
-    '<div class="ops">'+(fixed&&fixed!=="inst"?'':'<select class="in sg" aria-label="Galpón">'+[["","Sin galpón"],["1","Galpón 1"],["2","Galpón 2"]].map(function(x){return'<option value="'+x[0]+'"'+(String(o.g||"")===x[0]?" selected":"")+'>'+x[1]+'</option>'}).join("")+'</select>')+(fixed?'':'<button type="button" class="btn sm" data-op="up" aria-label="Subir sector">↑</button><button type="button" class="btn sm dan" data-op="rm" aria-label="Quitar sector">Quitar</button>')+'</div></div>';
+    '<div class="ops">'+(fixed&&fixed!=="inst"?'':'<select class="in sg" aria-label="Galpón">'+[["","Sin galpón"],["1","Galpón 1"],["2","Galpón 2"]].map(function(x){return'<option value="'+x[0]+'"'+(String(o.g||"")===x[0]?" selected":"")+'>'+x[1]+'</option>'}).join("")+'</select>')+(fixed?'':'<button type="button" class="btn sm" data-op="up" aria-label="Subir sector">↑</button><button type="button" class="btn sm dan" data-op="rm" aria-label="Quitar sector">Quitar</button>')+'</div>'+(o.id||fixed?'<div class="sub avisa">Avisos al tildar: '+esc(avisaA(o.g,fixed==='inst'?'inst':o.id).join(', ')||'nadie (no hay encargado de ese galpón)')+'</div>':'')+'</div>';
 }
 function swatches(sel){return PAL.map(function(h){return'<button type="button" class="sw" data-c="'+h+'" aria-pressed="'+(h===sel)+'" aria-label="Color '+(PAL.indexOf(h)+1)+'" style="--c:'+h+'"></button>'}).join("")}
 function clRow(o){return'<div class="clrow" data-c="'+esc(o.c)+'"><button type="button" class="sw" data-op="pal" aria-label="Cambiar color" style="--c:'+esc(o.c)+'"></button>'+

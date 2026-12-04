@@ -36,6 +36,10 @@ function ambito_(u,t,G){
   var g=t.tipo==='inst'?G.inst:(G.sec[t.sector]||''),s=t.tipo==='inst'?'inst':(t.sector||'');
   return(g!==''&&g===String(u.galpon||''))||(!!u.sector&&u.sector===s);
 }
+/* la persona asignada a la tarea puede tildarla (salvo lectores) */
+function propia_(u,t){if(u.rol==='lector')return false;var n=String(u.nombre||'').trim().toLowerCase();return !!n&&String(t.quien||'').split(',').some(function(x){return x.trim().toLowerCase()===n})}
+/* encargados que reciben avisos de una tarea: los del galpón del sector (o del sector puntual) */
+function encargadosDe_(t,G){return leer_('Usuarios').filter(function(x){return x.rol==='encargado'&&ambito_(x,t,G)}).map(function(x){return x.nombre})}
 function puede_(u,t,G){
   if(u.rol==='admin'||u.rol==='editor')return true;
   return u.rol==='encargado'&&ambito_(u,t,G);

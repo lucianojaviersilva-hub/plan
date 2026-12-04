@@ -34,7 +34,7 @@ function openTask(t,isNew){
   $("fTipo").value=t.tipo||"prod";$("fTerc").value=t.terc?"1":"0";$("fSec").value=t.sector||secsE[0].id;if($("fSec").selectedIndex<0)$("fSec").selectedIndex=0;
   var p=partes(t);fillCli(p.c);$("fRef").value=p.r;
   $("fDesde").value=t.desde;$("fHasta").value=t.hasta||t.desde;$("fNota").value=t.nota||"";$("fOtro").value="";
-  S.editMods=modsDe(t);$("fMod").value=S.editMods.map(function(m){return m.m}).join(", ");$("fModW").hidden=(t.tipo||"prod")==="inst";pedForm(t);
+  S.editMods=modsDe(t);$("fMod").value=S.editMods.map(function(m){return m.m}).join(", ");modVis((t.tipo||"prod"),t.sector||$("fSec").value);pedForm(t);
   S.sel=nombres(t.quien);S.defSel="";if(isNew)applyDef();else drawTogs();
   var seen={};$("dlTrab").innerHTML=S.tareas.map(function(x){return partes(x).r}).filter(function(x){if(!x||seen[x])return false;seen[x]=1;return true}).slice(0,150).map(function(x){return'<option value="'+esc(x)+'">'}).join("");
   $("fSecW").hidden=$("fTipo").value==="inst";$("fTercW").hidden=$("fTipo").value!=="inst";$("fErr").textContent="";
@@ -42,9 +42,11 @@ function openTask(t,isNew){
   $("bDel").hidden=isNew||!ok;$("bDel").textContent="Eliminar";$("bSave").hidden=!ok;
   $("dlg").showModal();
 }
-$("fTipo").addEventListener("change",function(){$("fSecW").hidden=this.value==="inst";$("fModW").hidden=this.value==="inst";pickerMods();$("fTercW").hidden=this.value!=="inst";$("fConfW").hidden=this.value!=="inst";cambioDef()});
+$("fTipo").addEventListener("change",function(){$("fSecW").hidden=this.value==="inst";modVis(this.value,$("fSec").value);pickerMods();$("fTercW").hidden=this.value!=="inst";$("fConfW").hidden=this.value!=="inst";cambioDef()});
 $("fTerc").addEventListener("change",cambioDef);
-$("fSec").addEventListener("change",cambioDef);
+$("fSec").addEventListener("change",function(){modVis($("fTipo").value,this.value);pickerMods();cambioDef()});
+/* los módulos se asignan solo en Armado */
+function modVis(tipo,sec){$("fModW").hidden=!(tipo==="prod"&&sec==="armado")}
 $("bCan").addEventListener("click",function(){$("dlg").close()});
 $("frm").addEventListener("submit",function(e){
   e.preventDefault();if(!S.ready)return;addOtro();var prevT=S.editId?Object.assign({},(S.todas||[]).filter(function(x){return x.id===S.editId})[0]||{}):null;
@@ -52,7 +54,7 @@ $("frm").addEventListener("submit",function(e){
   var d={tipo:$("fTipo").value,cliente:cli,ref:ref,trabajo:cli+(ref?": "+ref:""),quien:S.sel.join(", "),desde:$("fDesde").value,hasta:$("fHasta").value||$("fDesde").value,nota:$("fNota").value.trim()};
   if(d.tipo==="prod")d.sector=$("fSec").value;else{d.conf=$("fConf").checked;d.terc=$("fTerc").value==="1"}
   d.hecho=$("fHec").checked;
-  if(d.tipo==="prod"){var pv={};(S.editMods||[]).forEach(function(m){pv[m.m.toLowerCase()]=m.h});
+  if(d.tipo==="prod"&&d.sector!=="armado"){d.mods=undefined}else if(d.tipo==="prod"){var pv={};(S.editMods||[]).forEach(function(m){pv[m.m.toLowerCase()]=m.h});
     var ms=parseMods($("fMod").value).map(function(m){return{m:m,h:d.hecho||!!pv[m.toLowerCase()]}});
     if(ms.length&&ms.every(function(m){return m.h}))d.hecho=true;d.mods=modsTxt(ms)}else d.mods="";
   if(!cli){$("fErr").textContent="Elegí el cliente.";return}

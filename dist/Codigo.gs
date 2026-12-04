@@ -36,6 +36,10 @@ function ambito_(u,t,G){
   var g=t.tipo==='inst'?G.inst:(G.sec[t.sector]||''),s=t.tipo==='inst'?'inst':(t.sector||'');
   return(g!==''&&g===String(u.galpon||''))||(!!u.sector&&u.sector===s);
 }
+/* la persona asignada a la tarea puede tildarla (salvo lectores) */
+function propia_(u,t){if(u.rol==='lector')return false;var n=String(u.nombre||'').trim().toLowerCase();return !!n&&String(t.quien||'').split(',').some(function(x){return x.trim().toLowerCase()===n})}
+/* encargados que reciben avisos de una tarea: los del galpón del sector (o del sector puntual) */
+function encargadosDe_(t,G){return leer_('Usuarios').filter(function(x){return x.rol==='encargado'&&ambito_(x,t,G)}).map(function(x){return x.nombre})}
 function puede_(u,t,G){
   if(u.rol==='admin'||u.rol==='editor')return true;
   return u.rol==='encargado'&&ambito_(u,t,G);
@@ -49,7 +53,7 @@ function marcar_(u,d){
   var sh=ss_().getSheetByName('Tareas'),head=TABS.Tareas,row=buscar_(sh,String(d.id||''));if(!row)throw new Error('La tarea ya no existe.');
   cab_(sh);
   var prev={},v=sh.getRange(row,1,1,head.length).getValues()[0];head.forEach(function(h,i){prev[h]=txt_(v[i])});
-  var G=galpones_();if(!(puede_(u,prev,G)||(u.rol==='marcador'&&ambito_(u,prev,G))))throw new Error('permiso');
+  var G=galpones_();if(!(puede_(u,prev,G)||(u.rol==='marcador'&&ambito_(u,prev,G))||propia_(u,prev)))throw new Error('permiso');
   var ms=modsLee_(prev.modulos),hecha=!!d.hecho;
   if(d.mod!==undefined&&d.mod!==null){var m=ms.filter(function(x){return x.m===String(d.mod)})[0];if(!m)throw new Error('El módulo ya no existe.');m.h=!!d.hecho;hecha=ms.every(function(x){return x.h})}
   else if(hecha)ms.forEach(function(x){x.h=true});
@@ -61,6 +65,7 @@ function marcar_(u,d){
   var det=(d.mod!==undefined&&d.mod!==null)?'Módulo '+d.mod+(d.hecho?' terminado':' desmarcado'):(hecha?'Terminada':'Desmarcada como terminada');
   if(d.mod!==undefined&&d.mod!==null&&hecha!==era)det+=hecha?' · tarea terminada':' · tarea vuelve a pendiente';
   log_(u,'marcar',prev,queEs_(prev)+' · '+det);
+  avisoTilde_(u,prev,G,det);
 }
 /* módulos guardados como "M1|1;M2|0" (1 = terminado) */
 function modsLee_(s){return String(s||'').split(';').map(function(x){var p=x.split('|');return{m:String(p[0]||'').trim(),h:p[1]==='1',f:p[2]||'',p:p[3]||''}}).filter(function(x){return x.m})}
@@ -187,6 +192,17 @@ function leido_(u,d){
   var n=sh.getLastRow();if(n<2)return;var head=TABS.Avisos,v=sh.getRange(2,1,n-1,head.length).getValues(),ip=head.indexOf('para'),il=head.indexOf('leido');
   for(var i=0;i<v.length;i++)if(ids[txt_(v[i][0])]&&String(v[i][ip]).toLowerCase()===String(u.nombre).toLowerCase())sh.getRange(i+2,il+1,1,1).setNumberFormat('@').setValues([['SI']]);
 }
+/* al tildar, avisa a los encargados del galpón del sector (no al que tildó).
+   Varios tildes del mismo día, de la misma persona y el mismo pedido se juntan en un solo aviso sin leer. */
+function avisoTilde_(u,t,G,det){try{
+  var para=encargadosDe_(t,G).filter(function(n){return n.toLowerCase()!==String(u.nombre).toLowerCase()});if(!para.length)return;
+  var sh=hoja_('Avisos'),head=TABS.Avisos,f=ahora_(),cab=(t.cliente||'')+(t.referencia?' · '+t.referencia:'')+' · '+queEs_(t)+': ',ped=String(t.pedido||t.cliente+'|'+ocNum_(t.referencia)),
+    n=sh.getLastRow(),v=n>1?sh.getRange(2,1,n-1,head.length).getValues():[];
+  para.forEach(function(p){var hit=-1;
+    for(var i=v.length-1;i>=0;i--){var r=v[i];if(txt_(r[6])===''&&txt_(r[1])===p&&txt_(r[2])===u.nombre&&txt_(r[5])===ped&&txt_(r[3]).slice(0,10)===f.slice(0,10)&&txt_(r[4]).indexOf(cab)===0){hit=i;break}}
+    if(hit>=0){var tx=(txt_(v[hit][4])+' · '+det).slice(0,1000);sh.getRange(hit+2,head.indexOf('texto')+1,1,2).setNumberFormat('@').setValues([[tx,ped]]);sh.getRange(hit+2,head.indexOf('fecha')+1,1,1).setNumberFormat('@').setValues([[f]]);v[hit][4]=tx}
+    else{var o={id:Utilities.getUuid().replace(/-/g,'').slice(0,10),para:p,de:u.nombre,fecha:f,texto:cab+det,pedido:ped,leido:''};escribirFila_(sh,'Avisos',0,o);v.push(head.map(function(h){return o[h]||''}))}});
+}catch(e){}}
 function autorizar(){Logger.log(base_().getName())}
 function borrarTarea_(u,d){
   var sh=ss_().getSheetByName('Tareas'),head=TABS.Tareas,row=buscar_(sh,String(d.id||''));if(!row)return;

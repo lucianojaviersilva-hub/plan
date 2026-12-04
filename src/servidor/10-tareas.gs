@@ -2,7 +2,7 @@ function marcar_(u,d){
   var sh=ss_().getSheetByName('Tareas'),head=TABS.Tareas,row=buscar_(sh,String(d.id||''));if(!row)throw new Error('La tarea ya no existe.');
   cab_(sh);
   var prev={},v=sh.getRange(row,1,1,head.length).getValues()[0];head.forEach(function(h,i){prev[h]=txt_(v[i])});
-  var G=galpones_();if(!(puede_(u,prev,G)||(u.rol==='marcador'&&ambito_(u,prev,G))))throw new Error('permiso');
+  var G=galpones_();if(!(puede_(u,prev,G)||(u.rol==='marcador'&&ambito_(u,prev,G))||propia_(u,prev)))throw new Error('permiso');
   var ms=modsLee_(prev.modulos),hecha=!!d.hecho;
   if(d.mod!==undefined&&d.mod!==null){var m=ms.filter(function(x){return x.m===String(d.mod)})[0];if(!m)throw new Error('El módulo ya no existe.');m.h=!!d.hecho;hecha=ms.every(function(x){return x.h})}
   else if(hecha)ms.forEach(function(x){x.h=true});
@@ -14,6 +14,7 @@ function marcar_(u,d){
   var det=(d.mod!==undefined&&d.mod!==null)?'Módulo '+d.mod+(d.hecho?' terminado':' desmarcado'):(hecha?'Terminada':'Desmarcada como terminada');
   if(d.mod!==undefined&&d.mod!==null&&hecha!==era)det+=hecha?' · tarea terminada':' · tarea vuelve a pendiente';
   log_(u,'marcar',prev,queEs_(prev)+' · '+det);
+  avisoTilde_(u,prev,G,det);
 }
 /* módulos guardados como "M1|1;M2|0" (1 = terminado) */
 function modsLee_(s){return String(s||'').split(';').map(function(x){var p=x.split('|');return{m:String(p[0]||'').trim(),h:p[1]==='1',f:p[2]||'',p:p[3]||''}}).filter(function(x){return x.m})}
