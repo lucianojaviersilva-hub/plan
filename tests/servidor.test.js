@@ -18,7 +18,7 @@ global.ScriptApp={getService:()=>({getUrl:()=>'https://script.google.com/x/exec'
 const app=(new Function((function(){const p=require('path'),fs=require('fs'),R=p.join(__dirname,'..');let c=fs.readFileSync(p.join(R,'dist/Codigo.gs'),'utf8');const seed=fs.readFileSync(p.join(__dirname,'fixtures/seed.json'),'utf8');c=c.replace(/^var SEED=.*;$/m,()=>'var SEED='+JSON.stringify(JSON.parse(seed))+';');return c})()+'\n;return {api:api_,instalar:instalar_};'))();
 const assert=require('assert');
 console.log(app.instalar());
-assert.deepStrictEqual(sheets.map(s=>s.name),['Tareas','Avisos','Pedidos','Clientes','Sectores','Config','Feriados','Cierres','Usuarios']);
+assert.deepStrictEqual(sheets.map(s=>s.name),['Tareas','Historial','Avisos','Pedidos','Clientes','Sectores','Config','Feriados','Cierres','Usuarios']);
 const cod=sheets.find(s=>s.name==='Usuarios').d[1][1];
 assert.strictEqual(app.api({u:'zzz',a:'cargar'}).err,'codigo');
 let r=app.api({u:cod,a:'cargar'});assert(r.ok);const D=r.datos;
@@ -57,4 +57,18 @@ assert.strictEqual(app.api({u:cod,a:'config',d:Object.assign({},cfg,{usuarios:us
 assert.strictEqual(sheets.find(s=>s.name==='Tareas').d[0][11],'hecha');assert.strictEqual(sheets.find(s=>s.name==='Usuarios').d[0][4],'sector');
 // reinstalar no pisa nada
 const antes=JSON.stringify(sheets.map(s=>s.d));app.instalar();assert.strictEqual(JSON.stringify(sheets.map(s=>s.d)),antes);
+// historial, fecha real de terminado, módulos con fecha, ID Softpedidos
+{const H=()=>app.api({u:cod,a:'cargar'}).datos;
+ let x=app.api({u:cod,a:'tarea',d:{id:'',t:{tipo:'prod',cliente:'Cliente 8',ref:'OC 777',sector:'armado',quien:'Persona 2',desde:'2026-11-20',hasta:'2026-11-21',mods:[{m:'M1',h:false},{m:'M2',h:false}]}}});assert(x.ok,JSON.stringify(x));
+ const tk=x.datos.tareas.find(t=>t.ref==='OC 777');assert.strictEqual(tk.finEl,'');
+ x=app.api({u:cod,a:'hecho',d:{id:tk.id,mod:'M1',hecho:true}});let t2=x.datos.tareas.find(t=>t.id===tk.id);assert(/^M1\|1\|\d{4}-\d\d-\d\d[ \d:]*\|/.test(t2.mods),t2.mods);assert(/M2\|0$/.test(t2.mods));
+ const m1=t2.mods.split(';')[0];
+ x=app.api({u:cod,a:'tarea',d:{id:tk.id,t:{tipo:'prod',cliente:'Cliente 8',ref:'OC 777',sector:'armado',quien:'Persona 3',desde:'2026-11-22',hasta:'2026-11-22',mods:[{m:'M1',h:true},{m:'M2',h:true}],hecho:true}}});assert(x.ok);
+ t2=x.datos.tareas.find(t=>t.id===tk.id);assert.strictEqual(t2.mods.split(';')[0],m1,'conserva la fecha del módulo ya terminado');assert(t2.finEl&&t2.finPor,JSON.stringify(t2));
+ x=app.api({u:cod,a:'pedido',d:{p:{cliente:'Cliente 8',ref:'OC 777',idsp:'P0000344'}}});assert(x.ok,JSON.stringify(x).slice(0,300));
+ const pd=x.datos.pedidos.find(p=>p.ref==='OC 777'||p.referencia==='OC 777');assert(pd&&pd.idsp==='P0000344',JSON.stringify(x.datos.pedidos).slice(0,300));
+ const hi=app.api({u:cod,a:'historial',d:{id:pd.id}});assert(hi.ok);const det=hi.res.map(h=>h.accion+':'+h.detalle).join('\n');
+ assert(/crear:Armado/.test(det)&&/Módulo M1 terminado/.test(det)&&/fecha 2026-11-20 al 2026-11-21 → 2026-11-22/.test(det)&&/quién Persona 2 → Persona 3/.test(det)&&/terminada/.test(det)&&/crear pedido/.test(det),det);
+ x=app.api({u:cod,a:'hecho',d:{id:tk.id,hecho:false}});t2=x.datos.tareas.find(t=>t.id===tk.id);assert.strictEqual(t2.finEl,'');
+}
 console.log('TODO OK',app.api({u:cod,a:'cargar'}).datos.tareas.length);

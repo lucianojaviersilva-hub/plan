@@ -3,6 +3,7 @@ function borrarTarea_(u,d){
   var prev={},v=sh.getRange(row,1,1,head.length).getValues()[0];head.forEach(function(h,i){prev[h]=txt_(v[i])});
   if(!puede_(u,prev,galpones_()))throw new Error('permiso');
   sh.deleteRow(row);
+  log_(u,'eliminar',prev,queEs_(prev)+' · '+(prev.quien||'sin persona')+' · '+fechas_(prev));
 }
 function guardarConfig_(d){
   var us=(d.usuarios||[]).filter(function(x){return x&&x.nombre&&x.codigo}),cods={},adm=false;
@@ -25,6 +26,7 @@ function api_(req){
     if(a==='cargar')return{ok:true,datos:datos_(u)};
     if(a==='pdfs')return{ok:true,res:pdfs_(u,d)};
     if(a==='pdf')return{ok:true,res:pdf_(u,d)};
+    if(a==='historial')return{ok:true,res:historial_(d)};
     var lock=LockService.getScriptLock();lock.waitLock(20000);
     try{
       if(a==='tarea')guardarTarea_(u,d);
