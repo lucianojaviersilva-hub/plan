@@ -9,6 +9,8 @@ var TABS={Tareas:['id','tipo','cliente','referencia','sector','quien','desde','h
 var SEED={"Clientes":[],"Sectores":[{"id":"diseno","nombre":"Diseño","personas":"","galpon":"1"},{"id":"corte","nombre":"Corte","personas":"","galpon":"1"},{"id":"filos","nombre":"Filos","personas":"","galpon":"1"},{"id":"cnc1","nombre":"CNC1","personas":"","galpon":"1"},{"id":"cnc2","nombre":"CNC2","personas":"","galpon":"1"},{"id":"lijado","nombre":"Lijado","personas":"","galpon":"1"},{"id":"pintura","nombre":"Pintura","personas":"","galpon":"1"},{"id":"regruesos-y-perchas","nombre":"Regruesos y perchas","personas":"","galpon":"1"},{"id":"madera-maciza","nombre":"Madera maciza","personas":"","galpon":"1"},{"id":"armado","nombre":"Armado","personas":"","galpon":"2"},{"id":"cc","nombre":"CC","personas":"","galpon":"2"},{"id":"enchapados","nombre":"Enchapados","personas":"","galpon":"1"}],"Config":[{"clave":"galpon_instalacion","valor":"1"}],"Feriados":[{"fecha":"2026-11-09"},{"fecha":"2026-11-23"},{"fecha":"2026-12-07"},{"fecha":"2026-12-08"},{"fecha":"2026-12-25"},{"fecha":"2027-01-01"},{"fecha":"2027-02-08"},{"fecha":"2027-02-09"},{"fecha":"2027-03-24"},{"fecha":"2027-03-26"},{"fecha":"2027-04-02"},{"fecha":"2027-05-01"},{"fecha":"2027-05-25"},{"fecha":"2027-06-21"},{"fecha":"2027-07-09"},{"fecha":"2027-08-16"},{"fecha":"2027-10-11"},{"fecha":"2027-11-20"},{"fecha":"2027-12-08"},{"fecha":"2027-12-25"}],"Cierres":[]};
 var PLANILLA='1YW9cMRJ2_MkRXAginqHhwIazTWZkeR3CNOdVhiqGEJI',SS_=null;
 function ss_(){return SS_||(SS_=SpreadsheetApp.openById(PLANILLA))}
+/* hora de Argentina para todo lo que genera la app (la planilla puede estar configurada en otra zona) */
+var TZ_='America/Argentina/Buenos_Aires';
 function txt_(v){if(v instanceof Date)return Utilities.formatDate(v,ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd');return v==null?'':String(v).trim()}
 function si_(v){return String(v||'').toUpperCase()==='SI'}
 /* las hojas chicas (usuarios, config, sectores…) se leen una sola vez por pedido al servidor */
@@ -79,7 +81,7 @@ function modsTxt_(a){if(typeof a==='string')a=modsLee_(a);return(a||[]).map(func
 /* conserva cuándo y quién terminó cada módulo; los recién terminados toman ahora y el usuario */
 function modsMerge_(prev,nuevo,u){var pv={};modsLee_(prev).forEach(function(m){pv[m.m.toLowerCase()]=m});
   return modsLee_(nuevo).map(function(m){var o=pv[m.m.toLowerCase()];if(!m.h){m.f='';m.p=''}else if(o&&o.h&&o.f){m.f=o.f;m.p=o.p}else{m.f=ahora_();m.p=u.nombre}return m})}
-function ahora_(){return Utilities.formatDate(new Date(),ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd HH:mm')}
+function ahora_(){return Utilities.formatDate(new Date(),TZ_,'yyyy-MM-dd HH:mm')}
 /* historial: una fila por cambio, con quién y cuándo */
 function log_(u,accion,t,detalle){try{var sh=hoja_('Historial');escribirFila_(sh,'Historial',0,{fecha:ahora_(),usuario:u.nombre,accion:accion,tarea:t&&t.id||'',pedido:t&&t.pedido||'',cliente:t&&t.cliente||'',referencia:t&&(t.referencia!=null?t.referencia:t.ref)||'',detalle:String(detalle||'').slice(0,500)})}catch(e){}}
 function nomSec_(id){var s=leer_('Sectores').filter(function(x){return x.id===id})[0];return s?s.nombre:(id||'')}
@@ -144,7 +146,7 @@ function guardarPedido_(u,d){
   editaPedidos_(u);var p=d.p||{},sh=hoja_('Pedidos'),id=String(d.id||''),prev=id?filaDe_(sh,'Pedidos',id):null;
   if(!String(p.cliente||'').trim())throw new Error('Falta el cliente.');
   if(!String(p.ref||'').trim())throw new Error('Falta la referencia u OC.');
-  var o=prev||{id:Utilities.getUuid().replace(/-/g,'').slice(0,10),creado:Utilities.formatDate(new Date(),ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd')};
+  var o=prev||{id:Utilities.getUuid().replace(/-/g,'').slice(0,10),creado:Utilities.formatDate(new Date(),TZ_,'yyyy-MM-dd')};
   o.cliente=String(p.cliente).trim();o.referencia=String(p.ref).trim();o.nota=String(p.nota||'');if(p.idsp!==undefined)o.idsp=String(p.idsp||'').trim();
   escribirFila_(sh,'Pedidos',prev?prev._row:0,o);
   log_(u,prev?'cambiar pedido':'crear pedido',{pedido:o.id,cliente:o.cliente,referencia:o.referencia},prev?'Datos del pedido actualizados':'Pedido creado');
@@ -166,7 +168,7 @@ function pdfs_(u,d){
   while(it2.hasNext()){var g=it2.next();var n=g.getName();if(num&&ocNum_(n)===num&&!/eko|rover|cnc/i.test(n)){fo=g;break}}
   if(!fo)return{error:'No encontré la carpeta de '+(d.ref||'la OC')+' dentro de '+fc.getName()+'.'};
   var out=[],fs=fo.getFilesByType(MimeType.PDF);
-  while(fs.hasNext()){var x=fs.next();out.push({id:x.getId(),nombre:x.getName(),tam:x.getSize(),fecha:Utilities.formatDate(x.getLastUpdated(),ss_().getSpreadsheetTimeZone(),'dd/MM/yyyy HH:mm')})}
+  while(fs.hasNext()){var x=fs.next();out.push({id:x.getId(),nombre:x.getName(),tam:x.getSize(),fecha:Utilities.formatDate(x.getLastUpdated(),TZ_,'dd/MM/yyyy HH:mm')})}
   out.sort(function(a,b){var fa=/final/i.test(a.nombre)?0:1,fb=/final/i.test(b.nombre)?0:1;return fa-fb||(a.nombre<b.nombre?-1:1)});
   return{carpeta:fo.getId(),ruta:b.getName()+' › '+fc.getName()+' › '+fo.getName(),archivos:out};
 }
@@ -189,7 +191,7 @@ function aplicarPdf_(u,d){
 function avisar_(u,d){
   if(['admin','editor','encargado'].indexOf(u.rol)<0)throw new Error('permiso');
   var sh=hoja_('Avisos'),nombres={};leer_('Usuarios').forEach(function(x){nombres[String(x.nombre).toLowerCase()]=x.nombre});
-  var txt=String(d.texto||'').slice(0,1000),f=Utilities.formatDate(new Date(),ss_().getSpreadsheetTimeZone(),"yyyy-MM-dd HH:mm");
+  var txt=String(d.texto||'').slice(0,1000),f=Utilities.formatDate(new Date(),TZ_,"yyyy-MM-dd HH:mm");
   if(!txt.trim())throw new Error('El aviso está vacío.');
   (d.para||[]).forEach(function(n){var k=String(n).toLowerCase();if(!nombres[k])return;
     escribirFila_(sh,'Avisos',0,{id:Utilities.getUuid().replace(/-/g,'').slice(0,10),para:nombres[k],de:u.nombre,fecha:f,texto:txt,pedido:String(d.pedido||''),leido:''})});
@@ -293,7 +295,7 @@ function instalar(){var r=instalar_();Logger.log(r);return r}
 function misTareas_(u){var lim=hoyMenos_(7);
   return leer_('MisTareas').filter(function(t){return String(t.usuario).toLowerCase()===String(u.nombre).toLowerCase()&&(!si_(t.hecha)||String(t.fecha)>=lim)})
     .map(function(t){return{id:t.id,fecha:t.fecha,texto:t.texto,hecha:si_(t.hecha)}})}
-function hoyMenos_(n){var d=new Date();d.setDate(d.getDate()-n);return Utilities.formatDate(d,ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd')}
+function hoyMenos_(n){var d=new Date();d.setDate(d.getDate()-n);return Utilities.formatDate(d,TZ_,'yyyy-MM-dd')}
 function guardarMiTarea_(u,d){var sh=hoja_('MisTareas'),id=String(d.id||''),prev=id?filaDe_(sh,'MisTareas',id):null;
   if(prev&&String(prev.usuario).toLowerCase()!==String(u.nombre).toLowerCase())throw new Error('permiso');
   var tx=String(d.texto!=null?d.texto:(prev?prev.texto:'')).trim().slice(0,300);if(!tx)throw new Error('Escribí la tarea.');
@@ -308,21 +310,26 @@ function borrarMiTarea_(u,d){var sh=hoja_('MisTareas'),p=filaDe_(sh,'MisTareas',
 function veAgenda_(u){return u.rol==='admin'||si_(u.veagenda)}
 function mailsUsuarios_(){var m={};leer_('Usuarios').forEach(function(x){var e=String(x.mail||'').trim().toLowerCase();if(e)m[e]=x.nombre});return m}
 /* reuniones entre dos fechas: todas para quien ve la agenda; para el resto, solo aquellas a las que está invitado */
-function agenda_(u,d){var tz=ss_().getSpreadsheetTimeZone(),de=String(d.desde||''),ha=String(d.hasta||'');
+function agenda_(u,d){var tz=TZ_,de=String(d.desde||''),ha=String(d.hasta||'');
   if(!/^\d{4}-\d\d-\d\d$/.test(de)||!/^\d{4}-\d\d-\d\d$/.test(ha))throw new Error('Fechas inválidas.');
   var a=Utilities.parseDate(de+' 00:00',tz,'yyyy-MM-dd HH:mm'),b=Utilities.parseDate(ha+' 23:59',tz,'yyyy-MM-dd HH:mm');
   if(b-a>45*864e5)throw new Error('Rango demasiado largo.');
   var todo=veAgenda_(u),yo=String(u.mail||'').trim().toLowerCase(),nom=mailsUsuarios_(),f=function(x){return Utilities.formatDate(x,tz,'yyyy-MM-dd HH:mm')};
   if(!todo&&!yo)return{eventos:[],sinMail:true};
-  var ev=CalendarApp.getDefaultCalendar().getEvents(a,b).map(function(e){
+  var cal=CalendarApp.getDefaultCalendar(),dueno=String(cal.getId()||'').toLowerCase();
+  var ev=cal.getEvents(a,b).map(function(e){
     var gs=e.getGuestList().map(function(g){return String(g.getEmail()).toLowerCase()});
-    return{id:e.getId(),titulo:e.getTitle(),inicio:f(e.getStartTime()),fin:f(e.getEndTime()),todoDia:e.isAllDayEvent(),lugar:e.getLocation()||'',
-      invitados:gs.map(function(m){return nom[m]||m}),gs:gs}}).filter(function(e){return todo||e.gs.indexOf(yo)>=0});
-  ev.forEach(function(e){if(!todo)e.invitados=e.invitados.filter(function(n){return n.indexOf('@')<0});delete e.gs});
+    /* se muestran por nombre los invitados que son usuarios de la app; los de afuera, solo cuántos son */
+    var int=[],ext=0;
+    gs.forEach(function(m){if(m===dueno)return;if(nom[m])int.push(nom[m]);else ext++});
+    if(todo&&ext)int.push(ext===1?'1 externo':ext+' externos');
+    return{id:e.getId(),titulo:e.getTitle(),inicio:f(e.getStartTime()),fin:f(e.getEndTime()),todoDia:e.isAllDayEvent(),lugar:e.getLocation()||'',invitados:int,gs:gs}})
+    .filter(function(e){return todo||e.gs.indexOf(yo)>=0});
+  ev.forEach(function(e){delete e.gs});
   return{eventos:ev,todo:todo}}
 /* agenda una reunión en el calendario del dueño e invita por mail a los usuarios elegidos */
 function reunion_(u,d){if(!veAgenda_(u))throw new Error('permiso');
-  var tz=ss_().getSpreadsheetTimeZone(),t=String(d.titulo||'').trim().slice(0,200);if(!t)throw new Error('Poné un título.');
+  var tz=TZ_,t=String(d.titulo||'').trim().slice(0,200);if(!t)throw new Error('Poné un título.');
   if(!/^\d{4}-\d\d-\d\d$/.test(String(d.fecha||''))||!/^\d\d:\d\d$/.test(String(d.hora||'')))throw new Error('Falta fecha u hora.');
   var ini=Utilities.parseDate(d.fecha+' '+d.hora,tz,'yyyy-MM-dd HH:mm'),dur=Math.max(15,Math.min(480,+d.dur||60)),fin=new Date(ini.getTime()+dur*6e4);
   var us={};leer_('Usuarios').forEach(function(x){us[String(x.nombre).toLowerCase()]=x});

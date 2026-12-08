@@ -10,7 +10,7 @@ function guardarPedido_(u,d){
   editaPedidos_(u);var p=d.p||{},sh=hoja_('Pedidos'),id=String(d.id||''),prev=id?filaDe_(sh,'Pedidos',id):null;
   if(!String(p.cliente||'').trim())throw new Error('Falta el cliente.');
   if(!String(p.ref||'').trim())throw new Error('Falta la referencia u OC.');
-  var o=prev||{id:Utilities.getUuid().replace(/-/g,'').slice(0,10),creado:Utilities.formatDate(new Date(),ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd')};
+  var o=prev||{id:Utilities.getUuid().replace(/-/g,'').slice(0,10),creado:Utilities.formatDate(new Date(),TZ_,'yyyy-MM-dd')};
   o.cliente=String(p.cliente).trim();o.referencia=String(p.ref).trim();o.nota=String(p.nota||'');if(p.idsp!==undefined)o.idsp=String(p.idsp||'').trim();
   escribirFila_(sh,'Pedidos',prev?prev._row:0,o);
   log_(u,prev?'cambiar pedido':'crear pedido',{pedido:o.id,cliente:o.cliente,referencia:o.referencia},prev?'Datos del pedido actualizados':'Pedido creado');
@@ -32,7 +32,7 @@ function pdfs_(u,d){
   while(it2.hasNext()){var g=it2.next();var n=g.getName();if(num&&ocNum_(n)===num&&!/eko|rover|cnc/i.test(n)){fo=g;break}}
   if(!fo)return{error:'No encontré la carpeta de '+(d.ref||'la OC')+' dentro de '+fc.getName()+'.'};
   var out=[],fs=fo.getFilesByType(MimeType.PDF);
-  while(fs.hasNext()){var x=fs.next();out.push({id:x.getId(),nombre:x.getName(),tam:x.getSize(),fecha:Utilities.formatDate(x.getLastUpdated(),ss_().getSpreadsheetTimeZone(),'dd/MM/yyyy HH:mm')})}
+  while(fs.hasNext()){var x=fs.next();out.push({id:x.getId(),nombre:x.getName(),tam:x.getSize(),fecha:Utilities.formatDate(x.getLastUpdated(),TZ_,'dd/MM/yyyy HH:mm')})}
   out.sort(function(a,b){var fa=/final/i.test(a.nombre)?0:1,fb=/final/i.test(b.nombre)?0:1;return fa-fb||(a.nombre<b.nombre?-1:1)});
   return{carpeta:fo.getId(),ruta:b.getName()+' › '+fc.getName()+' › '+fo.getName(),archivos:out};
 }

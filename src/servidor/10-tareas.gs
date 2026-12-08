@@ -22,7 +22,7 @@ function modsTxt_(a){if(typeof a==='string')a=modsLee_(a);return(a||[]).map(func
 /* conserva cuándo y quién terminó cada módulo; los recién terminados toman ahora y el usuario */
 function modsMerge_(prev,nuevo,u){var pv={};modsLee_(prev).forEach(function(m){pv[m.m.toLowerCase()]=m});
   return modsLee_(nuevo).map(function(m){var o=pv[m.m.toLowerCase()];if(!m.h){m.f='';m.p=''}else if(o&&o.h&&o.f){m.f=o.f;m.p=o.p}else{m.f=ahora_();m.p=u.nombre}return m})}
-function ahora_(){return Utilities.formatDate(new Date(),ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd HH:mm')}
+function ahora_(){return Utilities.formatDate(new Date(),TZ_,'yyyy-MM-dd HH:mm')}
 /* historial: una fila por cambio, con quién y cuándo */
 function log_(u,accion,t,detalle){try{var sh=hoja_('Historial');escribirFila_(sh,'Historial',0,{fecha:ahora_(),usuario:u.nombre,accion:accion,tarea:t&&t.id||'',pedido:t&&t.pedido||'',cliente:t&&t.cliente||'',referencia:t&&(t.referencia!=null?t.referencia:t.ref)||'',detalle:String(detalle||'').slice(0,500)})}catch(e){}}
 function nomSec_(id){var s=leer_('Sectores').filter(function(x){return x.id===id})[0];return s?s.nombre:(id||'')}

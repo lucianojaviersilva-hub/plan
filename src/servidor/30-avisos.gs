@@ -2,7 +2,7 @@
 function avisar_(u,d){
   if(['admin','editor','encargado'].indexOf(u.rol)<0)throw new Error('permiso');
   var sh=hoja_('Avisos'),nombres={};leer_('Usuarios').forEach(function(x){nombres[String(x.nombre).toLowerCase()]=x.nombre});
-  var txt=String(d.texto||'').slice(0,1000),f=Utilities.formatDate(new Date(),ss_().getSpreadsheetTimeZone(),"yyyy-MM-dd HH:mm");
+  var txt=String(d.texto||'').slice(0,1000),f=Utilities.formatDate(new Date(),TZ_,"yyyy-MM-dd HH:mm");
   if(!txt.trim())throw new Error('El aviso está vacío.');
   (d.para||[]).forEach(function(n){var k=String(n).toLowerCase();if(!nombres[k])return;
     escribirFila_(sh,'Avisos',0,{id:Utilities.getUuid().replace(/-/g,'').slice(0,10),para:nombres[k],de:u.nombre,fecha:f,texto:txt,pedido:String(d.pedido||''),leido:''})});

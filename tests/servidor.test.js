@@ -14,7 +14,7 @@ global.SpreadsheetApp={openById:()=>({getSheetByName:n=>sheets.find(s=>s.name===
 global.Utilities={formatDate:(d,tz,f)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+(f&&f.includes('HH')?' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):''),getUuid:()=>require('crypto').randomUUID()};
 global.PropertiesService={getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>{props[k]=v}})};
 global.Utilities.parseDate=(t,tz,f)=>{const[a,b]=t.split(' ');const[y,m,d]=a.split('-').map(Number);const[h,mi]=(b||'00:00').split(':').map(Number);return new Date(y,m-1,d,h,mi)};
-const CAL=[];global.CalendarApp={getDefaultCalendar:()=>({getName:()=>'cal',getEvents:(a,b)=>CAL.filter(e=>e.ini>=a&&e.ini<=b).map(e=>({getId:()=>e.id,getTitle:()=>e.t,getStartTime:()=>e.ini,getEndTime:()=>e.fin,isAllDayEvent:()=>false,getLocation:()=>'',getGuestList:()=>e.g.map(m=>({getEmail:()=>m}))})),
+const CAL=[];global.CalendarApp={getDefaultCalendar:()=>({getName:()=>'cal',getId:()=>'dueno@silmad.com',getEvents:(a,b)=>CAL.filter(e=>e.ini>=a&&e.ini<=b).map(e=>({getId:()=>e.id,getTitle:()=>e.t,getStartTime:()=>e.ini,getEndTime:()=>e.fin,isAllDayEvent:()=>false,getLocation:()=>'',getGuestList:()=>e.g.map(m=>({getEmail:()=>m}))})),
   createEvent:(t,ini,fin,o)=>{const e={id:'ev'+(CAL.length+1),t,ini,fin,g:(o.guests||'').split(',').filter(Boolean),o};CAL.push(e);return{getId:()=>e.id}}})};
 global.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
 global.ScriptApp={getService:()=>({getUrl:()=>'https://script.google.com/x/exec'})};

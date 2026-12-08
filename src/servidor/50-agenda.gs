@@ -3,7 +3,7 @@
 function misTareas_(u){var lim=hoyMenos_(7);
   return leer_('MisTareas').filter(function(t){return String(t.usuario).toLowerCase()===String(u.nombre).toLowerCase()&&(!si_(t.hecha)||String(t.fecha)>=lim)})
     .map(function(t){return{id:t.id,fecha:t.fecha,texto:t.texto,hecha:si_(t.hecha)}})}
-function hoyMenos_(n){var d=new Date();d.setDate(d.getDate()-n);return Utilities.formatDate(d,ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd')}
+function hoyMenos_(n){var d=new Date();d.setDate(d.getDate()-n);return Utilities.formatDate(d,TZ_,'yyyy-MM-dd')}
 function guardarMiTarea_(u,d){var sh=hoja_('MisTareas'),id=String(d.id||''),prev=id?filaDe_(sh,'MisTareas',id):null;
   if(prev&&String(prev.usuario).toLowerCase()!==String(u.nombre).toLowerCase())throw new Error('permiso');
   var tx=String(d.texto!=null?d.texto:(prev?prev.texto:'')).trim().slice(0,300);if(!tx)throw new Error('Escribí la tarea.');
@@ -18,21 +18,26 @@ function borrarMiTarea_(u,d){var sh=hoja_('MisTareas'),p=filaDe_(sh,'MisTareas',
 function veAgenda_(u){return u.rol==='admin'||si_(u.veagenda)}
 function mailsUsuarios_(){var m={};leer_('Usuarios').forEach(function(x){var e=String(x.mail||'').trim().toLowerCase();if(e)m[e]=x.nombre});return m}
 /* reuniones entre dos fechas: todas para quien ve la agenda; para el resto, solo aquellas a las que está invitado */
-function agenda_(u,d){var tz=ss_().getSpreadsheetTimeZone(),de=String(d.desde||''),ha=String(d.hasta||'');
+function agenda_(u,d){var tz=TZ_,de=String(d.desde||''),ha=String(d.hasta||'');
   if(!/^\d{4}-\d\d-\d\d$/.test(de)||!/^\d{4}-\d\d-\d\d$/.test(ha))throw new Error('Fechas inválidas.');
   var a=Utilities.parseDate(de+' 00:00',tz,'yyyy-MM-dd HH:mm'),b=Utilities.parseDate(ha+' 23:59',tz,'yyyy-MM-dd HH:mm');
   if(b-a>45*864e5)throw new Error('Rango demasiado largo.');
   var todo=veAgenda_(u),yo=String(u.mail||'').trim().toLowerCase(),nom=mailsUsuarios_(),f=function(x){return Utilities.formatDate(x,tz,'yyyy-MM-dd HH:mm')};
   if(!todo&&!yo)return{eventos:[],sinMail:true};
-  var ev=CalendarApp.getDefaultCalendar().getEvents(a,b).map(function(e){
+  var cal=CalendarApp.getDefaultCalendar(),dueno=String(cal.getId()||'').toLowerCase();
+  var ev=cal.getEvents(a,b).map(function(e){
     var gs=e.getGuestList().map(function(g){return String(g.getEmail()).toLowerCase()});
-    return{id:e.getId(),titulo:e.getTitle(),inicio:f(e.getStartTime()),fin:f(e.getEndTime()),todoDia:e.isAllDayEvent(),lugar:e.getLocation()||'',
-      invitados:gs.map(function(m){return nom[m]||m}),gs:gs}}).filter(function(e){return todo||e.gs.indexOf(yo)>=0});
-  ev.forEach(function(e){if(!todo)e.invitados=e.invitados.filter(function(n){return n.indexOf('@')<0});delete e.gs});
+    /* se muestran por nombre los invitados que son usuarios de la app; los de afuera, solo cuántos son */
+    var int=[],ext=0;
+    gs.forEach(function(m){if(m===dueno)return;if(nom[m])int.push(nom[m]);else ext++});
+    if(todo&&ext)int.push(ext===1?'1 externo':ext+' externos');
+    return{id:e.getId(),titulo:e.getTitle(),inicio:f(e.getStartTime()),fin:f(e.getEndTime()),todoDia:e.isAllDayEvent(),lugar:e.getLocation()||'',invitados:int,gs:gs}})
+    .filter(function(e){return todo||e.gs.indexOf(yo)>=0});
+  ev.forEach(function(e){delete e.gs});
   return{eventos:ev,todo:todo}}
 /* agenda una reunión en el calendario del dueño e invita por mail a los usuarios elegidos */
 function reunion_(u,d){if(!veAgenda_(u))throw new Error('permiso');
-  var tz=ss_().getSpreadsheetTimeZone(),t=String(d.titulo||'').trim().slice(0,200);if(!t)throw new Error('Poné un título.');
+  var tz=TZ_,t=String(d.titulo||'').trim().slice(0,200);if(!t)throw new Error('Poné un título.');
   if(!/^\d{4}-\d\d-\d\d$/.test(String(d.fecha||''))||!/^\d\d:\d\d$/.test(String(d.hora||'')))throw new Error('Falta fecha u hora.');
   var ini=Utilities.parseDate(d.fecha+' '+d.hora,tz,'yyyy-MM-dd HH:mm'),dur=Math.max(15,Math.min(480,+d.dur||60)),fin=new Date(ini.getTime()+dur*6e4);
   var us={};leer_('Usuarios').forEach(function(x){us[String(x.nombre).toLowerCase()]=x});
