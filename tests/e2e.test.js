@@ -123,6 +123,11 @@ function rutas(p){return p.route('**/*',r=>{const u=r.request().url();
   await p.click('#rdlg [data-rg]');await p.waitForTimeout(900);
   assert.strictEqual(CAL.length,1);assert.deepStrictEqual(CAL[0].g,['p3@gmail.com']);
   await p.waitForSelector('.mc-ev');assert(/10:30–11:30/.test(await p.textContent('.mc-ev:has-text("Reunión de encargados")')));
+  // semana laboral (lun a vie) o un día, navegando
+  assert.strictEqual(await p.$$eval('.mc-day',x=>x.length),5);assert(/30\/11 al 04\/12/.test(await p.textContent('#period')),await p.textContent('#period'));
+  await p.click('[data-mimodo="dia"]');assert.strictEqual(await p.$$eval('.mc-day',x=>x.length),1);await p.click('#bNext');assert(/Miércoles 02\/12/.test(await p.textContent('#period')),await p.textContent('#period'));
+  await p.click('[data-mimodo="sem"]');await p.click('#bNext');assert(/07\/12 al 11\/12/.test(await p.textContent('#period')));await p.click('#bHoy');
+  await p.click('.mc-hd[data-k="2026-12-03"]');assert(/Jueves 03\/12/.test(await p.textContent('#period')));await p.click('[data-mimodo="sem"]');
   await p.click('[data-view="semana"]');
   const p2=await ctx.newPage();await rutas(p2);await p2.goto(URL+'?u=enc123');await p2.waitForTimeout(1200);
   assert(await p2.$eval('#avdlg',d=>d.open),'le aparece el aviso');await p2.click('#avOk');await p2.waitForTimeout(600);await p2.click('[data-view="mi"]');await p2.evaluate(()=>{});await p2.click('#bHoy');await p2.evaluate(()=>{});await p2.waitForSelector('.mc-ev');assert(!(await p2.$('[data-mi="reunion"]')),'el encargado no agenda');assert(!(await p2.textContent('#grid')).includes('Llamar a Häfele'),'no ve tareas ajenas');await p2.click('[data-view="semana"]');

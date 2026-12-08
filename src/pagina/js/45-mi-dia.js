@@ -1,7 +1,12 @@
 /* ---------- Mi día: reuniones (Google Calendar), tareas propias y producción asignada ---------- */
 var DSEM=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 function veAgenda(){var u=S.user;return!!u&&(u.rol==="admin"||u.veagenda==="SI"||u.veagenda===true)}
-function diasMi(){return dias5()}
+/* modo semana laboral (lunes a viernes, o sábado si se trabaja) o un solo día, como en Outlook */
+try{S.miModo=localStorage.getItem("pl-mimodo")==="dia"?"dia":"sem"}catch(e){S.miModo="sem"}
+function lunes(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()),w=(x.getDay()+6)%7;return addD(x,-w)}
+function diasMi(){var a=S.anchor||new Date();if(S.miModo==="dia")return[new Date(a.getFullYear(),a.getMonth(),a.getDate())];
+  var l=lunes(a),r=[];for(var i=0;i<7;i++){var d=addD(l,i);if(habil(d))r.push(d)}return r}
+function moverMi(n){S.anchor=addD(S.anchor||new Date(),S.miModo==="dia"?n:7*n);renderMi()}
 function misDe(k){return(S.mis||[]).filter(function(t){return t.fecha===k}).sort(function(a,b){return(a.hecha?1:0)-(b.hecha?1:0)})}
 function prodMia(k){var n=norm(S.user&&S.user.nombre);return(S.tareas||[]).filter(function(t){return t.desde&&on(k,t)&&nombres(t.quien).some(function(x){return norm(x)===n})})}
 /* la agenda se pide aparte y se guarda 2 minutos; no viaja con cada recarga */
@@ -20,11 +25,12 @@ function carriles(ev){ev=ev.slice().sort(function(a,b){return a.ini-b.ini||b.fin
   grupos.forEach(function(g){var n=Math.max.apply(null,g.map(function(x){return x.col}))+1;g.forEach(function(x){x.n=n})});return ev}
 function renderMi(){
   var g=$("grid"),ds=diasMi(),a=iso(ds[0]),b=iso(ds[ds.length-1]),hoy=iso(new Date());g.classList.remove("uno");g.style.gridTemplateColumns="minmax(0,1fr)";
-  $("period").textContent="Mi día · "+(S.user?S.user.nombre:"")+" · "+dm(ds[0])+" al "+dm(ds[ds.length-1])+"/"+ds[ds.length-1].getFullYear();
+  $("period").textContent="Mi día · "+(S.user?S.user.nombre:"")+" · "+(ds.length===1?DSEM[ds[0].getDay()]+" "+dmy(a):dm(ds[0])+" al "+dm(ds[ds.length-1])+"/"+ds[ds.length-1].getFullYear());
   if(S.ready&&S.user)cargarAgenda(a,b,false);
   var ag=S.ag||{},atr=(S.mis||[]).filter(function(t){return!t.hecha&&t.fecha<hoy}).sort(function(x,y){return x.fecha<y.fecha?-1:1});
   var h='<div class="mi-top"><form id="miAdd" class="mi-add"><input id="miTx" class="in" autocomplete="off" placeholder="Nueva tarea propia… (Enter para agregar)" aria-label="Nueva tarea propia" maxlength="300">'+
     '<input id="miF" type="date" class="in" aria-label="Fecha" value="'+esc(a<=hoy&&hoy<=b?hoy:a)+'"><button class="btn pri" type="submit">Agregar</button></form>'+
+    '<div class="seg" role="group" aria-label="Vista"><button type="button" data-mimodo="dia" aria-pressed="'+(S.miModo==="dia")+'">Día</button><button type="button" data-mimodo="sem" aria-pressed="'+(S.miModo!=="dia")+'">Semana laboral</button></div>'+
     (veAgenda()?'<button type="button" class="btn" data-mi="reunion">+ Agendar reunión</button>':'')+'</div>';
   if(ag.err)h+='<p class="mi-msg">⚠ '+esc(ag.err)+'</p>';else if(ag.sinMail)h+='<p class="mi-msg">Para ver tus reuniones, pedile a quien administra que cargue tu mail en Configuración → Usuarios.</p>';
   else if(ag.cargando&&!ag.ev)h+='<p class="mi-msg">Leyendo calendario…</p>';
@@ -36,7 +42,7 @@ function renderMi(){
   var h0=7*60,h1=19*60;cols.forEach(function(c){c.con.forEach(function(x){h0=Math.min(h0,Math.floor(x.ini/60)*60);h1=Math.max(h1,Math.ceil(x.fin/60)*60)})});
   var alto=(h1-h0)/60*MI_PX,tpl='grid-template-columns:52px repeat('+cols.length+',minmax(150px,1fr))';
   h+='<div class="mc-wrap"><div class="mc" style="'+tpl+'">';
-  h+='<div class="mc-c mc-hd"></div>'+cols.map(function(c){return'<div class="mc-hd'+(c.k===hoy?' hoy':'')+'"><b>'+DSEM[c.d.getDay()]+'</b> '+dm(c.d)+'</div>'}).join("");
+  h+='<div class="mc-c mc-hd"></div>'+cols.map(function(c){return'<div class="mc-hd'+(c.k===hoy?' hoy':'')+'"'+(cols.length>1?' data-k="'+c.k+'" title="Ver solo este día" style="cursor:pointer"':'')+'><b>'+DSEM[c.d.getDay()]+'</b> '+dm(c.d)+'</div>'}).join("");
   h+='<div class="mc-c mc-lbl">Sin hora</div>'+cols.map(function(c){
     return'<div class="mc-top'+(c.k===hoy?' hoy':'')+'">'+c.tod.map(function(e){return'<div class="mc-allday" title="'+esc(e.titulo)+'">'+esc(e.titulo||"(sin título)")+'</div>'}).join("")+
       c.ms.map(function(t){return miItem(t,false)}).join("")+c.ps.map(prodItem).join("")+'</div>'}).join("");
@@ -64,7 +70,9 @@ $("grid").addEventListener("submit",function(e){if(e.target.id!=="miAdd")return;
   var t={id:"",fecha:f,texto:tx,hecha:false};S.mis=(S.mis||[]).concat([t]);$("miTx").value="";renderMi();$("miTx").focus();
   api("mitarea",{fecha:f,texto:tx}).then(function(){},function(e){S.mis=S.mis.filter(function(x){return x!==t});renderMi();toast(e&&e.message?e.message:"No se pudo agregar.")})},true);
 $("grid").addEventListener("click",function(e){if(S.view!=="mi")return;
-  var b=e.target.closest("[data-mt],[data-mx],[data-mhoy],[data-mi],.mi-tx[data-id]");if(!b)return;e.stopPropagation();
+  var b=e.target.closest("[data-mt],[data-mx],[data-mhoy],[data-mi],[data-mimodo],.mc-hd[data-k],.mi-tx[data-id]");if(!b)return;e.stopPropagation();
+  if(b.dataset.mimodo){S.miModo=b.dataset.mimodo;try{localStorage.setItem("pl-mimodo",S.miModo)}catch(x){}S.miScroll=0;renderMi();return}
+  if(b.dataset.k){S.anchor=parse(b.dataset.k);S.miModo="dia";try{localStorage.setItem("pl-mimodo","dia")}catch(x){}renderMi();return}
   if(b.dataset.mi==="reunion"){abrirReunion();return}
   if(b.dataset.id){var tp=(S.tareas||[]).filter(function(x){return x.id===b.dataset.id})[0];if(tp)openTask(tp,false);return}
   var id=b.dataset.mt||b.dataset.mx||b.dataset.mhoy,t=(S.mis||[]).filter(function(x){return x.id===id})[0];if(!t||!t.id){toast("Esperá un segundo, se está guardando.");return}
