@@ -31,8 +31,9 @@ function agenda_(u,d){var tz=TZ_,de=String(d.desde||''),ha=String(d.hasta||'');
     var int=[],ext=0;
     gs.forEach(function(m){if(m===dueno)return;if(nom[m])int.push(nom[m]);else ext++});
     if(todo&&ext)int.push(ext===1?'1 externo':ext+' externos');
-    return{id:e.getId(),titulo:e.getTitle(),inicio:f(e.getStartTime()),fin:f(e.getEndTime()),todoDia:e.isAllDayEvent(),lugar:e.getLocation()||'',invitados:int,gs:gs}})
-    .filter(function(e){return todo||e.gs.indexOf(yo)>=0});
+    var st='';try{st=String(e.getMyStatus()||'')}catch(x){}
+    return{id:e.getId(),titulo:e.getTitle(),inicio:f(e.getStartTime()),fin:f(e.getEndTime()),todoDia:e.isAllDayEvent(),lugar:e.getLocation()||'',invitados:int,gs:gs,estado:st}})
+    .filter(function(e){return e.estado!=='NO'&&(todo||e.gs.indexOf(yo)>=0)});/* las que rechazaste no se muestran */
   ev.forEach(function(e){delete e.gs});
   return{eventos:ev,todo:todo}}
 /* agenda una reunión en el calendario del dueño e invita por mail a los usuarios elegidos */

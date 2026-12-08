@@ -14,7 +14,7 @@ global.SpreadsheetApp={openById:()=>({getSheetByName:n=>sheets.find(s=>s.name===
 global.Utilities={formatDate:(d,tz,f)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+(f&&f.includes('HH')?' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):''),getUuid:()=>require('crypto').randomUUID()};
 global.PropertiesService={getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>{props[k]=v}})};
 global.Utilities.parseDate=(t,tz,f)=>{const[a,b]=t.split(' ');const[y,m,d]=a.split('-').map(Number);const[h,mi]=(b||'00:00').split(':').map(Number);return new Date(y,m-1,d,h,mi)};
-const CAL=[];global.CalendarApp={getDefaultCalendar:()=>({getName:()=>'cal',getId:()=>'dueno@silmad.com',getEvents:(a,b)=>CAL.filter(e=>e.ini>=a&&e.ini<=b).map(e=>({getId:()=>e.id,getTitle:()=>e.t,getStartTime:()=>e.ini,getEndTime:()=>e.fin,isAllDayEvent:()=>false,getLocation:()=>'',getGuestList:()=>e.g.map(m=>({getEmail:()=>m}))})),
+const CAL=[];global.CalendarApp={getDefaultCalendar:()=>({getName:()=>'cal',getId:()=>'dueno@silmad.com',getEvents:(a,b)=>CAL.filter(e=>e.ini>=a&&e.ini<=b).map(e=>({getId:()=>e.id,getTitle:()=>e.t,getStartTime:()=>e.ini,getEndTime:()=>e.fin,isAllDayEvent:()=>false,getLocation:()=>'',getGuestList:()=>e.g.map(m=>({getEmail:()=>m})),getMyStatus:()=>e.st||'OWNER'})),
   createEvent:(t,ini,fin,o)=>{const e={id:'ev'+(CAL.length+1),t,ini,fin,g:(o.guests||'').split(',').filter(Boolean),o};CAL.push(e);return{getId:()=>e.id}}})};
 global.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
 global.ScriptApp={getService:()=>({getUrl:()=>'https://script.google.com/x/exec'})};
@@ -112,6 +112,7 @@ const antes=JSON.stringify(sheets.map(s=>s.d));app.instalar();assert.strictEqual
  CAL.push({id:'evp',t:'Médico',ini:new Date(2026,11,9,15,0),fin:new Date(2026,11,9,16,0),g:[]});
  const ag=u=>app.api({u,a:'agenda',d:{desde:'2026-12-08',hasta:'2026-12-14'}}).res;
  assert.deepStrictEqual(ag(cod).eventos.map(e=>e.titulo),['Encargados','Médico'],'el dueño ve todo');
+ CAL.push({id:'evn',t:'Rechazada',ini:new Date(2026,11,10,9,0),fin:new Date(2026,11,10,10,0),g:[],st:'NO'});assert(!ag(cod).eventos.some(e=>e.titulo==='Rechazada'),'no muestra las rechazadas');
  assert.deepStrictEqual(ag(us.find(u=>u.nombre==='Lec').codigo).eventos.map(e=>e.titulo),['Encargados','Médico'],'la socia ve todo');
  const e2=ag('enc222');assert.deepStrictEqual(e2.eventos.map(e=>e.titulo),['Encargados'],'el encargado solo lo suyo');assert.strictEqual(e2.eventos[0].inicio,'2026-12-09 10:00');
  assert.deepStrictEqual(ag(cod).eventos[0].invitados,['Enc2','Lec']);assert(ag('enc111').sinMail);

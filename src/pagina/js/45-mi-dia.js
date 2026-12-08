@@ -1,7 +1,7 @@
 /* ---------- Mi día: reuniones (Google Calendar), tareas propias y producción asignada ---------- */
 var DSEM=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 function veAgenda(){var u=S.user;return!!u&&(u.rol==="admin"||u.veagenda==="SI"||u.veagenda===true)}
-function diasMi(){var a=S.anchor||new Date(),r=[];for(var i=0;i<7;i++)r.push(addD(a,i));return r}
+function diasMi(){return dias5()}
 function misDe(k){return(S.mis||[]).filter(function(t){return t.fecha===k}).sort(function(a,b){return(a.hecha?1:0)-(b.hecha?1:0)})}
 function prodMia(k){var n=norm(S.user&&S.user.nombre);return(S.tareas||[]).filter(function(t){return t.desde&&on(k,t)&&nombres(t.quien).some(function(x){return norm(x)===n})})}
 /* la agenda se pide aparte y se guarda 2 minutos; no viaja con cada recarga */
@@ -11,25 +11,47 @@ function cargarAgenda(a,b,forzar){var k=a+"|"+b;S.ag=S.ag||{};
   api("agenda",{desde:a,hasta:b}).then(function(r){if(S.ag.k!==k)return;S.ag.cargando=false;S.ag.t=Date.now();S.ag.ev=r.res.eventos||[];S.ag.sinMail=!!r.res.sinMail;if(S.view==="mi")renderMi()},
     function(e){if(S.ag.k!==k)return;S.ag.cargando=false;S.ag.t=Date.now();S.ag.ev=[];S.ag.err=e&&e.message||"No se pudo leer el calendario.";if(S.view==="mi")renderMi()})}
 function evDe(k){return((S.ag&&S.ag.ev)||[]).filter(function(e){return e.inicio.slice(0,10)<=k&&k<=e.fin.slice(0,10)&&!(e.todoDia&&e.fin.slice(0,10)===k&&e.inicio.slice(0,10)!==k)})}
+/* vista con horarios, estilo Outlook: arriba lo que no tiene hora (tareas propias, producción, eventos de todo el día), abajo la grilla por hora */
+var MI_PX=44;
+function hm(s){var p=s.slice(11).split(":");return(+p[0])*60+(+p[1])}
+/* reparte en columnas los eventos que se superponen, como hace Outlook */
+function carriles(ev){ev=ev.slice().sort(function(a,b){return a.ini-b.ini||b.fin-a.fin});var grupos=[],g=null,finG=-1;
+  ev.forEach(function(e){if(!g||e.ini>=finG){g=[];grupos.push(g);finG=-1}var c=0;while(g.some(function(x){return x.col===c&&x.fin>e.ini}))c++;e.col=c;g.push(e);finG=Math.max(finG,e.fin)});
+  grupos.forEach(function(g){var n=Math.max.apply(null,g.map(function(x){return x.col}))+1;g.forEach(function(x){x.n=n})});return ev}
 function renderMi(){
-  var g=$("grid"),ds=diasMi(),a=iso(ds[0]),b=iso(ds[6]),hoy=iso(new Date());g.classList.remove("uno");g.style.gridTemplateColumns="minmax(0,1fr)";
-  $("period").textContent="Mi día · "+(S.user?S.user.nombre:"")+" · "+dm(ds[0])+" al "+dm(ds[6])+"/"+ds[6].getFullYear();
+  var g=$("grid"),ds=diasMi(),a=iso(ds[0]),b=iso(ds[ds.length-1]),hoy=iso(new Date());g.classList.remove("uno");g.style.gridTemplateColumns="minmax(0,1fr)";
+  $("period").textContent="Mi día · "+(S.user?S.user.nombre:"")+" · "+dm(ds[0])+" al "+dm(ds[ds.length-1])+"/"+ds[ds.length-1].getFullYear();
   if(S.ready&&S.user)cargarAgenda(a,b,false);
-  var atr=(S.mis||[]).filter(function(t){return!t.hecha&&t.fecha<hoy}).sort(function(x,y){return x.fecha<y.fecha?-1:1});
+  var ag=S.ag||{},atr=(S.mis||[]).filter(function(t){return!t.hecha&&t.fecha<hoy}).sort(function(x,y){return x.fecha<y.fecha?-1:1});
   var h='<div class="mi-top"><form id="miAdd" class="mi-add"><input id="miTx" class="in" autocomplete="off" placeholder="Nueva tarea propia… (Enter para agregar)" aria-label="Nueva tarea propia" maxlength="300">'+
-    '<input id="miF" type="date" class="in" aria-label="Fecha" value="'+esc(a<hoy&&hoy<=b?hoy:a)+'"><button class="btn pri" type="submit">Agregar</button></form>'+
+    '<input id="miF" type="date" class="in" aria-label="Fecha" value="'+esc(a<=hoy&&hoy<=b?hoy:a)+'"><button class="btn pri" type="submit">Agregar</button></form>'+
     (veAgenda()?'<button type="button" class="btn" data-mi="reunion">+ Agendar reunión</button>':'')+'</div>';
-  var ag=S.ag||{};
   if(ag.err)h+='<p class="mi-msg">⚠ '+esc(ag.err)+'</p>';else if(ag.sinMail)h+='<p class="mi-msg">Para ver tus reuniones, pedile a quien administra que cargue tu mail en Configuración → Usuarios.</p>';
+  else if(ag.cargando&&!ag.ev)h+='<p class="mi-msg">Leyendo calendario…</p>';
   if(atr.length)h+='<section class="mi-dia mi-atr"><h3>Pendientes de días anteriores</h3>'+atr.map(function(t){return miItem(t,true)}).join("")+'</section>';
-  h+='<div class="mi-grid">'+ds.map(function(d){var k=iso(d),ev=evDe(k),ms=misDe(k),ps=prodMia(k);
-    return'<section class="mi-dia'+(k===hoy?' hoy':'')+(habil(d)?'':' fer')+'"><h3>'+DSEM[d.getDay()]+' <span>'+dm(d)+(k===hoy?' · hoy':'')+'</span></h3>'+
-      (ev.length?'<div class="mi-sub">Reuniones</div>'+ev.map(evItem).join(""):(ag.cargando&&!ag.ev?'<div class="mi-vac">Leyendo calendario…</div>':''))+
-      (ms.length?'<div class="mi-sub">Mis tareas</div>'+ms.map(function(t){return miItem(t,false)}).join(""):'')+
-      (ps.length?'<div class="mi-sub">Producción</div>'+ps.map(prodItem).join(""):'')+
-      (!ev.length&&!ms.length&&!ps.length&&!(ag.cargando&&!ag.ev)?'<div class="mi-vac">Nada cargado</div>':'')+'</section>'}).join("")+'</div>';
+  /* rango de horas: 7 a 19 como base, se estira si hay eventos antes o después */
+  var cols=ds.map(function(d){var k=iso(d),ev=evDe(k),con=[],tod=[];
+    ev.forEach(function(e){if(e.todoDia||e.inicio.slice(0,10)!==e.fin.slice(0,10)){tod.push(e);return}con.push({e:e,ini:hm(e.inicio),fin:Math.max(hm(e.fin),hm(e.inicio)+15)})});
+    return{d:d,k:k,tod:tod,con:carriles(con),ms:misDe(k),ps:prodMia(k)}});
+  var h0=7*60,h1=19*60;cols.forEach(function(c){c.con.forEach(function(x){h0=Math.min(h0,Math.floor(x.ini/60)*60);h1=Math.max(h1,Math.ceil(x.fin/60)*60)})});
+  var alto=(h1-h0)/60*MI_PX,tpl='grid-template-columns:52px repeat('+cols.length+',minmax(150px,1fr))';
+  h+='<div class="mc-wrap"><div class="mc" style="'+tpl+'">';
+  h+='<div class="mc-c mc-hd"></div>'+cols.map(function(c){return'<div class="mc-hd'+(c.k===hoy?' hoy':'')+'"><b>'+DSEM[c.d.getDay()]+'</b> '+dm(c.d)+'</div>'}).join("");
+  h+='<div class="mc-c mc-lbl">Sin hora</div>'+cols.map(function(c){
+    return'<div class="mc-top'+(c.k===hoy?' hoy':'')+'">'+c.tod.map(function(e){return'<div class="mc-allday" title="'+esc(e.titulo)+'">'+esc(e.titulo||"(sin título)")+'</div>'}).join("")+
+      c.ms.map(function(t){return miItem(t,false)}).join("")+c.ps.map(prodItem).join("")+'</div>'}).join("");
+  var horas="";for(var m=h0;m<h1;m+=60)horas+='<div class="mc-h" style="height:'+MI_PX+'px">'+p2(m/60)+':00</div>';
+  var ahora=new Date(),nowM=ahora.getHours()*60+ahora.getMinutes();
+  h+='<div class="mc-c mc-hs">'+horas+'</div>'+cols.map(function(c){
+    return'<div class="mc-day'+(c.k===hoy?' hoy':'')+'" style="height:'+alto+'px;background-size:100% '+MI_PX+'px">'+
+      (c.k===hoy&&nowM>=h0&&nowM<=h1?'<div class="mc-now" style="top:'+((nowM-h0)/60*MI_PX)+'px"></div>':'')+
+      c.con.map(function(x){var e=x.e,top=(x.ini-h0)/60*MI_PX,ht=Math.max(18,(x.fin-x.ini)/60*MI_PX-2),w=100/x.n;
+        return'<div class="mc-ev'+(e.estado==="INVITED"||e.estado==="MAYBE"?' tent':'')+'" style="top:'+top+'px;height:'+ht+'px;left:calc('+(w*x.col)+'% + 2px);width:calc('+w+'% - 4px)" title="'+esc(e.inicio.slice(11)+"–"+e.fin.slice(11)+" "+e.titulo+(e.invitados.length?" · "+e.invitados.join(", "):""))+'">'+
+          '<b>'+esc(e.titulo||"(sin título)")+'</b><span>'+esc(e.inicio.slice(11)+"–"+e.fin.slice(11))+(e.lugar?' · '+esc(e.lugar):'')+'</span>'+(e.invitados.length&&ht>50?'<small>'+esc(e.invitados.join(", "))+'</small>':'')+'</div>'}).join("")+'</div>'}).join("");
+  h+='</div></div>';
   g.innerHTML=h;
-  $("note").textContent="Tus reuniones salen de Google Calendar; las tareas propias solo las ves vos. Para editar o cancelar una reunión, hacelo desde Google Calendar.";
+  var w=g.querySelector(".mc-wrap"),hh=cols.some(function(c){return c.k===hoy});if(w&&hh&&!S.miScroll){S.miScroll=1;w.scrollTop=Math.max(0,(Math.max(nowM,8*60)-h0)/60*MI_PX-MI_PX)}
+  $("note").textContent="Tus reuniones salen de Google Calendar; las tareas propias solo las ves vos. Las reuniones sin confirmar se ven con borde punteado. Para editar o cancelar una reunión, hacelo desde Google Calendar.";
 }
 function evItem(e){var hr=e.todoDia?"Todo el día":e.inicio.slice(11)+"–"+e.fin.slice(11);
   return'<div class="mi-it ev"><span class="mi-hr">'+esc(hr)+'</span><span><b>'+esc(e.titulo||"(sin título)")+'</b>'+(e.lugar?' · '+esc(e.lugar):'')+(e.invitados&&e.invitados.length?'<br><small>'+esc(e.invitados.join(", "))+'</small>':'')+'</span></div>'}
