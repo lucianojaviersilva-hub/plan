@@ -15,7 +15,7 @@ async function sesion(query,stored,fn){
   const errs=[];
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://silmad.test/plan/'+query,beforeParse(w){
     w.innerWidth=1200;w.addEventListener('error',e=>errs.push(String(e.message)));
-    if(stored)w.localStorage.setItem('pl-cod',stored);
+    if(stored)w.localStorage.setItem('pl-cod',stored);w.localStorage.setItem('pl-view2','semana');
     w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};w.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')};
     w.fetch=(u,o)=>{assert(u.indexOf('https://script.google.com/macros/s/')===0&&o.method==='POST'&&!o.headers&&!o.credentials);const body=app.post({postData:{contents:o.body}}).body;return Promise.resolve({json:()=>Promise.resolve(JSON.parse(body))})};
   }});

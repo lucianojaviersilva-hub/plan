@@ -25,6 +25,8 @@ function uRow(o){var sel=function(v,ops){return ops.map(function(x){return'<opti
   '<select class="in ur" aria-label="Rol">'+sel(o.rol||"lector",[["admin","Administra"],["editor","Edita todo"],["encargado","Encargado: carga y marca"],["marcador","Ve y marca terminado"],["lector","Solo ve"]])+'</select>'+
   '<select class="in ug" aria-label="Galpón">'+sel(o.galpon,[["","Sin galpón asignado"],["1","Galpón 1"],["2","Galpón 2"]])+'</select>'+
   '<select class="in us" aria-label="Sector">'+sel(o.sector,[["","Sin sector asignado"],["inst","Instalación"]].concat(sectores().map(function(x){return[x.id,x.nombre]})))+'</select>'+
+  '<input class="in um" type="email" autocomplete="off" autocapitalize="off" aria-label="Mail" placeholder="Mail (para invitaciones)" value="'+esc(o.mail||"")+'">'+
+  '<label class="uva" title="Ve tu agenda completa de reuniones y puede agendar"><input type="checkbox" class="uv"'+(o.veagenda==="SI"?" checked":"")+'> Ve tu agenda</label>'+
   '<input class="in uc" autocomplete="off" autocapitalize="off" aria-label="Clave" placeholder="Clave" value="'+esc(o.codigo||"")+'">'+
   '<button type="button" class="btn sm" data-op="cod">Generar clave</button><button type="button" class="btn sm dan" data-op="rmu">Quitar</button>'+
   '<input class="in lk" readonly aria-label="Link de acceso" value="'+esc(S.url+"?u="+(o.codigo||""))+'"></div>'}
@@ -94,7 +96,8 @@ $("cfgF").addEventListener("submit",function(e){
     if(!n){badU=badU||"Hay un usuario sin nombre.";return}
     if(!/^[A-Za-z0-9_-]{6,40}$/.test(c)){badU=badU||"La clave de "+n+" tiene que tener al menos 6 letras o números, sin espacios ni acentos.";return}
     if(cods[c.toLowerCase()]){badU=badU||"Dos usuarios tienen la misma clave.";return}cods[c.toLowerCase()]=1;if(rol==="admin")adm=true;
-    if(S.user&&n===S.user.nombre)mio=c;usr.push({nombre:n,codigo:c,rol:rol,galpon:r.querySelector(".ug").value,sector:r.querySelector(".us").value})});
+    if(S.user&&n===S.user.nombre)mio=c;var ml=r.querySelector(".um").value.trim();if(ml&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ml)&&!badU)badU="El mail de "+n+" no parece válido.";
+    usr.push({nombre:n,codigo:c,rol:rol,galpon:r.querySelector(".ug").value,sector:r.querySelector(".us").value,mail:ml,veagenda:r.querySelector(".uv").checked?"SI":""})});
   if(!badU&&!adm)badU="Tiene que quedar al menos un usuario que administre.";
   if(!badU&&!mio)badU="No podés quitarte ni cambiarte el nombre a vos mismo desde acá.";
   if(badU){tabCfg("Usuarios");$("cErr").textContent=badU;return}

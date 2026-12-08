@@ -23,4 +23,4 @@ function avisoTilde_(u,t,G,det){try{
     if(hit>=0){var tx=(txt_(v[hit][4])+' · '+det).slice(0,1000);sh.getRange(hit+2,head.indexOf('texto')+1,1,2).setNumberFormat('@').setValues([[tx,ped]]);sh.getRange(hit+2,head.indexOf('fecha')+1,1,1).setNumberFormat('@').setValues([[f]]);v[hit][4]=tx}
     else{var o={id:Utilities.getUuid().replace(/-/g,'').slice(0,10),para:p,de:u.nombre,fecha:f,texto:cab+det,pedido:ped,leido:''};escribirFila_(sh,'Avisos',0,o);v.push(head.map(function(h){return o[h]||''}))}});
 }catch(e){}}
-function autorizar(){Logger.log(base_().getName())}
+function autorizar(){Logger.log(base_().getName());Logger.log(CalendarApp.getDefaultCalendar().getName())}

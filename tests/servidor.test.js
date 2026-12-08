@@ -11,14 +11,17 @@ const conv=csv.map((r,i)=>i?r.map((v,j)=>(j===6||j===7)?new Date(v+'T00:00:00'):
 const sheets=[new Sheet('Planificación SILMAD - datos',conv)];
 const props={};
 global.SpreadsheetApp={openById:()=>({getSheetByName:n=>sheets.find(s=>s.name===n)||null,insertSheet:n=>{const s=new Sheet(n);sheets.push(s);return s},getSheets:()=>sheets,getSpreadsheetTimeZone:()=>'America/Argentina/Buenos_Aires'})};
-global.Utilities={formatDate:d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),getUuid:()=>require('crypto').randomUUID()};
+global.Utilities={formatDate:(d,tz,f)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+(f&&f.includes('HH')?' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):''),getUuid:()=>require('crypto').randomUUID()};
 global.PropertiesService={getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>{props[k]=v}})};
+global.Utilities.parseDate=(t,tz,f)=>{const[a,b]=t.split(' ');const[y,m,d]=a.split('-').map(Number);const[h,mi]=(b||'00:00').split(':').map(Number);return new Date(y,m-1,d,h,mi)};
+const CAL=[];global.CalendarApp={getDefaultCalendar:()=>({getName:()=>'cal',getEvents:(a,b)=>CAL.filter(e=>e.ini>=a&&e.ini<=b).map(e=>({getId:()=>e.id,getTitle:()=>e.t,getStartTime:()=>e.ini,getEndTime:()=>e.fin,isAllDayEvent:()=>false,getLocation:()=>'',getGuestList:()=>e.g.map(m=>({getEmail:()=>m}))})),
+  createEvent:(t,ini,fin,o)=>{const e={id:'ev'+(CAL.length+1),t,ini,fin,g:(o.guests||'').split(',').filter(Boolean),o};CAL.push(e);return{getId:()=>e.id}}})};
 global.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
 global.ScriptApp={getService:()=>({getUrl:()=>'https://script.google.com/x/exec'})};
 const app=(new Function((function(){const p=require('path'),fs=require('fs'),R=p.join(__dirname,'..');let c=fs.readFileSync(p.join(R,'dist/Codigo.gs'),'utf8');const seed=fs.readFileSync(p.join(__dirname,'fixtures/seed.json'),'utf8');c=c.replace(/^var SEED=.*;$/m,()=>'var SEED='+JSON.stringify(JSON.parse(seed))+';');return c})()+'\n;return {api:api_,instalar:instalar_};'))();
 const assert=require('assert');
 console.log(app.instalar());
-assert.deepStrictEqual(sheets.map(s=>s.name),['Tareas','Historial','Avisos','Pedidos','Clientes','Sectores','Config','Feriados','Cierres','Usuarios']);
+assert.deepStrictEqual(sheets.map(s=>s.name),['Tareas','Historial','Avisos','Pedidos','Clientes','Sectores','Config','Feriados','Cierres','Usuarios','MisTareas']);
 const cod=sheets.find(s=>s.name==='Usuarios').d[1][1];
 assert.strictEqual(app.api({u:'zzz',a:'cargar'}).err,'codigo');
 let r=app.api({u:cod,a:'cargar'});assert(r.ok);const D=r.datos;
@@ -96,4 +99,22 @@ const antes=JSON.stringify(sheets.map(s=>s.d));app.instalar();assert.strictEqual
 }
 {const t=app.api({u:cod,a:'cargar'}).datos.tareas.find(x=>x.tipo==='prod'&&!x.hecho);const x=app.api({u:cod,a:'hecho',d:{id:t.id,hecho:true,liviano:true}});
  assert(x.ok&&!x.datos,'tilde liviano sin datos');assert(app.api({u:cod,a:'cargar'}).datos.tareas.find(y=>y.id===t.id).hecho);}
+// Mi día: tareas propias (privadas) y reuniones en el calendario
+{const c3=JSON.parse(JSON.stringify(cfg));c3.usuarios=us.map(x=>Object.assign({},x,x.nombre==='Enc2'?{mail:'enc2@gmail.com'}:x.nombre==='Enc1'?{mail:'',veagenda:''}:x.nombre==='Lec'?{mail:'socia@silmad.com',veagenda:'SI'}:{}));
+ assert(app.api({u:cod,a:'config',d:c3}).ok);
+ let x=app.api({u:'enc222',a:'mitarea',d:{fecha:'2026-12-08',texto:'Pedir tornillos'}});assert(x.ok,JSON.stringify(x));const mt=x.datos.mis[0];assert.strictEqual(mt.texto,'Pedir tornillos');
+ assert.strictEqual(app.api({u:'enc111',a:'cargar'}).datos.mis.length,0,'privadas');assert.strictEqual(app.api({u:'enc111',a:'mitarea',d:{id:mt.id,hecha:true}}).err,'permiso');
+ x=app.api({u:'enc222',a:'mitarea',d:{id:mt.id,hecha:true,liviano:true}});assert(x.ok&&!x.datos);assert(app.api({u:'enc222',a:'cargar'}).datos.mis[0].hecha);
+ assert(app.api({u:'enc222',a:'borrarMitarea',d:{id:mt.id}}).ok);assert.strictEqual(app.api({u:'enc222',a:'cargar'}).datos.mis.length,0);
+ assert.strictEqual(app.api({u:'enc222',a:'reunion',d:{titulo:'x',fecha:'2026-12-09',hora:'10:00'}}).err,'permiso','solo quien ve la agenda agenda');
+ x=app.api({u:cod,a:'reunion',d:{titulo:'Encargados',fecha:'2026-12-09',hora:'10:00',dur:60,invitados:['Enc2','Enc1','Lec']}});assert(x.ok,JSON.stringify(x));
+ assert.deepStrictEqual(x.res.sinMail,['Enc1']);assert.deepStrictEqual(CAL[0].g,['enc2@gmail.com','socia@silmad.com']);assert(CAL[0].o.sendInvites);
+ CAL.push({id:'evp',t:'Médico',ini:new Date(2026,11,9,15,0),fin:new Date(2026,11,9,16,0),g:[]});
+ const ag=u=>app.api({u,a:'agenda',d:{desde:'2026-12-08',hasta:'2026-12-14'}}).res;
+ assert.deepStrictEqual(ag(cod).eventos.map(e=>e.titulo),['Encargados','Médico'],'el dueño ve todo');
+ assert.deepStrictEqual(ag(us.find(u=>u.nombre==='Lec').codigo).eventos.map(e=>e.titulo),['Encargados','Médico'],'la socia ve todo');
+ const e2=ag('enc222');assert.deepStrictEqual(e2.eventos.map(e=>e.titulo),['Encargados'],'el encargado solo lo suyo');assert.strictEqual(e2.eventos[0].inicio,'2026-12-09 10:00');
+ assert.deepStrictEqual(ag(cod).eventos[0].invitados,['Enc2','Lec']);assert(ag('enc111').sinMail);
+ assert.strictEqual(app.api({u:'enc222',a:'cargar'}).datos.user.conMail,true);
+}
 console.log('TODO OK',app.api({u:cod,a:'cargar'}).datos.tareas.length);

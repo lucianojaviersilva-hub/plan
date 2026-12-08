@@ -70,7 +70,7 @@ function render(){
   if(fg.dataset.o!==og){fg.innerHTML=og;fg.dataset.o=og}fg.value=S.gal;if(S.ready&&fg.value!==S.gal){S.gal="";fg.value=""}
   var f=$("filtro");if(f.dataset.o!==o){f.innerHTML=o;f.dataset.o=o}f.value=S.cli;if(f.value!==S.cli){S.cli="";f.value=""}
   document.querySelectorAll("[data-view]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.view===S.view))});
-  if(S.view==="inst")renderInst();else if(S.view==="mod")renderMod();else if(S.view==="ped")renderPed();else renderSemana(S.view==="persona");
+  if(S.view==="mi")renderMi();else if(S.view==="inst")renderInst();else if(S.view==="mod")renderMod();else if(S.view==="ped")renderPed();else renderSemana(S.view==="persona");
   if(S.cli)$("period").textContent+=" · "+f.options[f.selectedIndex].text;
   var sp=sinProg();$("bdgPed").hidden=!sp;$("bdgPed").textContent=sp;$("bdgPed").title=sp+" tareas sin fecha";
   if($("pdlg").open&&!S.pedPdf)pintarPed();

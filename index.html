@@ -121,6 +121,19 @@ dialog#pdlg,dialog#ldlg{width:min(1000px,calc(100vw - 32px))}
 #ldlg select{width:auto;max-width:100%}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
 @media (max-width:640px){.pgrid{grid-template-columns:1fr}}
+.mi-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.mi-add{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 420px}.mi-add #miTx{flex:1 1 220px}.mi-add #miF{flex:0 0 auto;width:auto}
+.mi-msg{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.mi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.mi-dia{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);min-width:0}.mi-dia.hoy{border-color:var(--accent,#1f5f6b);box-shadow:0 0 0 1px var(--accent,#1f5f6b)}.mi-dia.fer{opacity:.75}
+.mi-dia h3{margin:0 0 6px;font-size:14px}.mi-dia h3 span{font-weight:400;color:var(--muted)}
+.mi-atr{margin-bottom:10px;border-color:#e3a39b;background:#fdf3f2}
+.mi-sub{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin:8px 0 3px}
+.mi-it{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13.5px;line-height:1.35}.mi-it.ok .mi-tx{text-decoration:line-through;color:var(--muted)}
+.mi-it .hx{flex:0 0 auto;margin-top:1px}.mi-tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.mi-hr{flex:0 0 auto;font-variant-numeric:tabular-nums;color:var(--muted);min-width:74px}
+.mi-it.ev{border-left:3px solid #3b7dd8;padding-left:7px}.mi-x{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 2px;font-size:13px}.mi-x:hover{color:#c0392b}
+.mi-vac{font-size:12.5px;color:var(--muted)}
+#rdlg{width:min(620px,calc(100vw - 32px))}.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.tog[disabled]{opacity:.5;cursor:not-allowed}
+.urow .uva{display:flex;gap:4px;align-items:center;font-size:13px;white-space:nowrap}
 .psec{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line)}
 .psec h3{margin:0 0 8px;font-size:15px}
 .bar2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
@@ -210,6 +223,7 @@ dialog#avdlg,dialog#avsdlg{width:min(560px,calc(100vw - 32px))}
 
 <div class="bar">
   <div class="seg" role="group" aria-label="Vista">
+    <button data-view="mi" aria-pressed="false">Mi día</button>
     <button data-view="dia" aria-pressed="false">Día</button>
     <button data-view="semana" aria-pressed="true">Producción 5 días</button>
     <button data-view="inst" aria-pressed="false">Instalaciones 4 semanas</button>
@@ -333,6 +347,7 @@ dialog#avdlg,dialog#avsdlg{width:min(560px,calc(100vw - 32px))}
 <dialog id="cdlg"><h2 id="cdlgT"></h2><p class="sub" id="cdlgM"></p><div class="acts"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancelar</button><button type="button" class="btn pri" id="cdlgOk" style="background:#c0392b;border-color:#c0392b">Eliminar</button></div></dialog>
 <dialog id="pdlg"><div id="pdlgB"></div></dialog>
 <dialog id="ldlg"><div id="ldlgB"></div></dialog>
+<dialog id="rdlg"><div id="rdlgB"></div></dialog>
 <dialog id="log">
   <form id="logF" method="dialog">
     <h2>Planificación SILMAD</h2>
@@ -714,6 +729,78 @@ function modPdf(){var w=semMod(),rows=modRows(w.a,w.b);if(!(window.jspdf&&window
     y+=hh});
   if(!rows.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("No hay tareas de Armado ni módulos cargados en esta semana.",M,y+6)}
   save("silmad-modulos-"+w.a+".pdf",doc.output("arraybuffer"))}
+/* ---------- Mi día: reuniones (Google Calendar), tareas propias y producción asignada ---------- */
+var DSEM=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+function veAgenda(){var u=S.user;return!!u&&(u.rol==="admin"||u.veagenda==="SI"||u.veagenda===true)}
+function diasMi(){var a=S.anchor||new Date(),r=[];for(var i=0;i<7;i++)r.push(addD(a,i));return r}
+function misDe(k){return(S.mis||[]).filter(function(t){return t.fecha===k}).sort(function(a,b){return(a.hecha?1:0)-(b.hecha?1:0)})}
+function prodMia(k){var n=norm(S.user&&S.user.nombre);return(S.tareas||[]).filter(function(t){return t.desde&&on(k,t)&&nombres(t.quien).some(function(x){return norm(x)===n})})}
+/* la agenda se pide aparte y se guarda 2 minutos; no viaja con cada recarga */
+function cargarAgenda(a,b,forzar){var k=a+"|"+b;S.ag=S.ag||{};
+  if(!forzar&&S.ag.k===k&&(S.ag.cargando||Date.now()-S.ag.t<120000))return;
+  S.ag.k=k;S.ag.cargando=true;S.ag.err="";
+  api("agenda",{desde:a,hasta:b}).then(function(r){if(S.ag.k!==k)return;S.ag.cargando=false;S.ag.t=Date.now();S.ag.ev=r.res.eventos||[];S.ag.sinMail=!!r.res.sinMail;if(S.view==="mi")renderMi()},
+    function(e){if(S.ag.k!==k)return;S.ag.cargando=false;S.ag.t=Date.now();S.ag.ev=[];S.ag.err=e&&e.message||"No se pudo leer el calendario.";if(S.view==="mi")renderMi()})}
+function evDe(k){return((S.ag&&S.ag.ev)||[]).filter(function(e){return e.inicio.slice(0,10)<=k&&k<=e.fin.slice(0,10)&&!(e.todoDia&&e.fin.slice(0,10)===k&&e.inicio.slice(0,10)!==k)})}
+function renderMi(){
+  var g=$("grid"),ds=diasMi(),a=iso(ds[0]),b=iso(ds[6]),hoy=iso(new Date());g.classList.remove("uno");g.style.gridTemplateColumns="minmax(0,1fr)";
+  $("period").textContent="Mi día · "+(S.user?S.user.nombre:"")+" · "+dm(ds[0])+" al "+dm(ds[6])+"/"+ds[6].getFullYear();
+  if(S.ready&&S.user)cargarAgenda(a,b,false);
+  var atr=(S.mis||[]).filter(function(t){return!t.hecha&&t.fecha<hoy}).sort(function(x,y){return x.fecha<y.fecha?-1:1});
+  var h='<div class="mi-top"><form id="miAdd" class="mi-add"><input id="miTx" class="in" autocomplete="off" placeholder="Nueva tarea propia… (Enter para agregar)" aria-label="Nueva tarea propia" maxlength="300">'+
+    '<input id="miF" type="date" class="in" aria-label="Fecha" value="'+esc(a<hoy&&hoy<=b?hoy:a)+'"><button class="btn pri" type="submit">Agregar</button></form>'+
+    (veAgenda()?'<button type="button" class="btn" data-mi="reunion">+ Agendar reunión</button>':'')+'</div>';
+  var ag=S.ag||{};
+  if(ag.err)h+='<p class="mi-msg">⚠ '+esc(ag.err)+'</p>';else if(ag.sinMail)h+='<p class="mi-msg">Para ver tus reuniones, pedile a quien administra que cargue tu mail en Configuración → Usuarios.</p>';
+  if(atr.length)h+='<section class="mi-dia mi-atr"><h3>Pendientes de días anteriores</h3>'+atr.map(function(t){return miItem(t,true)}).join("")+'</section>';
+  h+='<div class="mi-grid">'+ds.map(function(d){var k=iso(d),ev=evDe(k),ms=misDe(k),ps=prodMia(k);
+    return'<section class="mi-dia'+(k===hoy?' hoy':'')+(habil(d)?'':' fer')+'"><h3>'+DSEM[d.getDay()]+' <span>'+dm(d)+(k===hoy?' · hoy':'')+'</span></h3>'+
+      (ev.length?'<div class="mi-sub">Reuniones</div>'+ev.map(evItem).join(""):(ag.cargando&&!ag.ev?'<div class="mi-vac">Leyendo calendario…</div>':''))+
+      (ms.length?'<div class="mi-sub">Mis tareas</div>'+ms.map(function(t){return miItem(t,false)}).join(""):'')+
+      (ps.length?'<div class="mi-sub">Producción</div>'+ps.map(prodItem).join(""):'')+
+      (!ev.length&&!ms.length&&!ps.length&&!(ag.cargando&&!ag.ev)?'<div class="mi-vac">Nada cargado</div>':'')+'</section>'}).join("")+'</div>';
+  g.innerHTML=h;
+  $("note").textContent="Tus reuniones salen de Google Calendar; las tareas propias solo las ves vos. Para editar o cancelar una reunión, hacelo desde Google Calendar.";
+}
+function evItem(e){var hr=e.todoDia?"Todo el día":e.inicio.slice(11)+"–"+e.fin.slice(11);
+  return'<div class="mi-it ev"><span class="mi-hr">'+esc(hr)+'</span><span><b>'+esc(e.titulo||"(sin título)")+'</b>'+(e.lugar?' · '+esc(e.lugar):'')+(e.invitados&&e.invitados.length?'<br><small>'+esc(e.invitados.join(", "))+'</small>':'')+'</span></div>'}
+function miItem(t,conFecha){return'<div class="mi-it'+(t.hecha?' ok':'')+'"><span class="hx'+(t.hecha?' on':'')+'" data-mt="'+esc(t.id)+'" role="checkbox" aria-checked="'+(!!t.hecha)+'" aria-label="Terminada"></span><span class="mi-tx">'+(conFecha?'<small>'+esc(dmy(t.fecha))+'</small> ':'')+esc(t.texto)+'</span>'+
+  (conFecha?'<button type="button" class="btn sm" data-mhoy="'+esc(t.id)+'" title="Pasar a hoy">→ hoy</button>':'')+'<button type="button" class="mi-x" data-mx="'+esc(t.id)+'" aria-label="Borrar tarea">✕</button></div>'}
+function prodItem(t){var pm=puedeMarcar(t);return'<div class="mi-it'+(t.hecho?' ok':'')+'">'+(pm?'<span class="hx'+(t.hecho?' on':'')+'" data-hecho="'+esc(t.id)+'" role="checkbox" aria-checked="'+(!!t.hecho)+'" aria-label="Tarea terminada"></span>':'')+
+  '<span class="mi-tx" data-id="'+esc(t.id)+'" style="cursor:pointer">'+esc(t.tipo==="inst"?"Instalación":secNombre(t.sector))+' · '+esc(t.trabajo)+(atrasada(t)?' <span class="st lt">Atrasada</span>':'')+'</span></div>'}
+function miGuardar(t,campos,rev){api("mitarea",Object.assign({id:t.id,liviano:true},campos)).then(function(){},function(e){rev();renderMi();toast(e&&e.message?e.message:"No se pudo guardar la tarea.")})}
+$("grid").addEventListener("submit",function(e){if(e.target.id!=="miAdd")return;e.preventDefault();var tx=$("miTx").value.trim(),f=$("miF").value;if(!tx||!f)return;
+  var t={id:"",fecha:f,texto:tx,hecha:false};S.mis=(S.mis||[]).concat([t]);$("miTx").value="";renderMi();$("miTx").focus();
+  api("mitarea",{fecha:f,texto:tx}).then(function(){},function(e){S.mis=S.mis.filter(function(x){return x!==t});renderMi();toast(e&&e.message?e.message:"No se pudo agregar.")})},true);
+$("grid").addEventListener("click",function(e){if(S.view!=="mi")return;
+  var b=e.target.closest("[data-mt],[data-mx],[data-mhoy],[data-mi],.mi-tx[data-id]");if(!b)return;e.stopPropagation();
+  if(b.dataset.mi==="reunion"){abrirReunion();return}
+  if(b.dataset.id){var tp=(S.tareas||[]).filter(function(x){return x.id===b.dataset.id})[0];if(tp)openTask(tp,false);return}
+  var id=b.dataset.mt||b.dataset.mx||b.dataset.mhoy,t=(S.mis||[]).filter(function(x){return x.id===id})[0];if(!t||!t.id){toast("Esperá un segundo, se está guardando.");return}
+  if(b.dataset.mt){var pv=t.hecha;t.hecha=!pv;renderMi();miGuardar(t,{hecha:t.hecha},function(){t.hecha=pv})}
+  else if(b.dataset.mhoy){var pf=t.fecha;t.fecha=iso(new Date());renderMi();miGuardar(t,{fecha:t.fecha},function(){t.fecha=pf})}
+  else{var ls=S.mis,i=ls.indexOf(t);ls.splice(i,1);renderMi();api("borrarMitarea",{id:id,liviano:true}).then(function(){},function(){ls.splice(i,0,t);renderMi();toast("No se pudo borrar.")})}},true);
+/* ---------- agendar reunión ---------- */
+function abrirReunion(){var ds=diasMi(),hoy=iso(new Date()),f=iso(ds[0])<hoy?hoy:iso(ds[0]),yo=norm(S.user.nombre);
+  var gs=(S.gente||[]).filter(function(x){return norm(x.nombre)!==yo}).sort(function(a,b){return a.nombre.localeCompare(b.nombre,"es")});
+  $("rdlgB").innerHTML='<h2>Agendar reunión</h2><p class="sub">Se crea en tu Google Calendar y les llega la invitación por mail a los invitados.</p>'+
+   '<div class="f"><label for="rT">Título</label><input id="rT" class="in" maxlength="200" autocomplete="off" placeholder="Ej.: Reunión de encargados"></div>'+
+   '<div class="row3"><div class="f"><label for="rF">Fecha</label><input id="rF" type="date" class="in" value="'+f+'"></div><div class="f"><label for="rH">Hora</label><input id="rH" type="time" class="in" value="09:00" step="900"></div>'+
+   '<div class="f"><label for="rD">Duración</label><select id="rD" class="in"><option value="30">30 min</option><option value="60" selected>1 hora</option><option value="90">1 h 30</option><option value="120">2 horas</option><option value="180">3 horas</option></select></div></div>'+
+   '<div class="f"><span class="lbl">Invitados</span><div class="togs">'+gs.map(function(x){return'<button type="button" class="tog" style="--h:210" data-ri="'+esc(x.nombre)+'" aria-pressed="false"'+(x.conMail?'':' disabled title="Sin mail cargado: no le puede llegar la invitación"')+'>'+esc(x.nombre)+(x.conMail?'':' (sin mail)')+'</button>'}).join("")+'</div></div>'+
+   '<div class="f"><label for="rN">Nota (opcional)</label><textarea id="rN" class="in" rows="2" maxlength="2000"></textarea></div><p class="err" id="rE"></p>'+
+   '<div class="acts"><button type="button" class="btn" data-rc="1">Cancelar</button><button type="button" class="btn pri" data-rg="1">Agendar e invitar</button></div>';
+  $("rdlg").showModal();$("rT").focus()}
+$("rdlg").addEventListener("click",function(e){var b=e.target.closest("[data-ri],[data-rc],[data-rg]");if(!b||b.disabled)return;
+  if(b.dataset.ri){b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed")!=="true"));return}
+  if(b.dataset.rc){$("rdlg").close();return}
+  var d={titulo:$("rT").value.trim(),fecha:$("rF").value,hora:$("rH").value,dur:+$("rD").value,nota:$("rN").value.trim(),
+    invitados:[].map.call($("rdlg").querySelectorAll('[data-ri][aria-pressed="true"]'),function(x){return x.dataset.ri})};
+  if(!d.titulo){$("rE").textContent="Poné un título.";return}if(!d.fecha||!d.hora){$("rE").textContent="Falta fecha u hora.";return}
+  b.disabled=true;b.textContent="Agendando…";
+  api("reunion",d).then(function(r){$("rdlg").close();toast("Reunión agendada"+(d.invitados.length?" e invitaciones enviadas":""));S.ag&&(S.ag.t=0);if(S.view==="mi")renderMi()},
+    function(e){b.disabled=false;b.textContent="Agendar e invitar";$("rE").textContent=e&&e.message?e.message:"No se pudo agendar."})});
+
 function addBtn(day,extra,g,sid){return!S.ready||!puede(g,sid)?"":'<button class="add" data-add="'+day+'" '+(extra||"")+' aria-label="Agregar tarea el '+day+'">+</button>'}
 function cell(cls,col,row,span,inner){return'<div class="'+cls+'" style="grid-column:'+col+';grid-row:'+row+(span>1?' / span '+span:'')+'">'+(inner||"")+'</div>'}
 
@@ -786,7 +873,7 @@ function render(){
   if(fg.dataset.o!==og){fg.innerHTML=og;fg.dataset.o=og}fg.value=S.gal;if(S.ready&&fg.value!==S.gal){S.gal="";fg.value=""}
   var f=$("filtro");if(f.dataset.o!==o){f.innerHTML=o;f.dataset.o=o}f.value=S.cli;if(f.value!==S.cli){S.cli="";f.value=""}
   document.querySelectorAll("[data-view]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.view===S.view))});
-  if(S.view==="inst")renderInst();else if(S.view==="mod")renderMod();else if(S.view==="ped")renderPed();else renderSemana(S.view==="persona");
+  if(S.view==="mi")renderMi();else if(S.view==="inst")renderInst();else if(S.view==="mod")renderMod();else if(S.view==="ped")renderPed();else renderSemana(S.view==="persona");
   if(S.cli)$("period").textContent+=" · "+f.options[f.selectedIndex].text;
   var sp=sinProg();$("bdgPed").hidden=!sp;$("bdgPed").textContent=sp;$("bdgPed").title=sp+" tareas sin fecha";
   if($("pdlg").open&&!S.pedPdf)pintarPed();
@@ -922,6 +1009,8 @@ function uRow(o){var sel=function(v,ops){return ops.map(function(x){return'<opti
   '<select class="in ur" aria-label="Rol">'+sel(o.rol||"lector",[["admin","Administra"],["editor","Edita todo"],["encargado","Encargado: carga y marca"],["marcador","Ve y marca terminado"],["lector","Solo ve"]])+'</select>'+
   '<select class="in ug" aria-label="Galpón">'+sel(o.galpon,[["","Sin galpón asignado"],["1","Galpón 1"],["2","Galpón 2"]])+'</select>'+
   '<select class="in us" aria-label="Sector">'+sel(o.sector,[["","Sin sector asignado"],["inst","Instalación"]].concat(sectores().map(function(x){return[x.id,x.nombre]})))+'</select>'+
+  '<input class="in um" type="email" autocomplete="off" autocapitalize="off" aria-label="Mail" placeholder="Mail (para invitaciones)" value="'+esc(o.mail||"")+'">'+
+  '<label class="uva" title="Ve tu agenda completa de reuniones y puede agendar"><input type="checkbox" class="uv"'+(o.veagenda==="SI"?" checked":"")+'> Ve tu agenda</label>'+
   '<input class="in uc" autocomplete="off" autocapitalize="off" aria-label="Clave" placeholder="Clave" value="'+esc(o.codigo||"")+'">'+
   '<button type="button" class="btn sm" data-op="cod">Generar clave</button><button type="button" class="btn sm dan" data-op="rmu">Quitar</button>'+
   '<input class="in lk" readonly aria-label="Link de acceso" value="'+esc(S.url+"?u="+(o.codigo||""))+'"></div>'}
@@ -991,7 +1080,8 @@ $("cfgF").addEventListener("submit",function(e){
     if(!n){badU=badU||"Hay un usuario sin nombre.";return}
     if(!/^[A-Za-z0-9_-]{6,40}$/.test(c)){badU=badU||"La clave de "+n+" tiene que tener al menos 6 letras o números, sin espacios ni acentos.";return}
     if(cods[c.toLowerCase()]){badU=badU||"Dos usuarios tienen la misma clave.";return}cods[c.toLowerCase()]=1;if(rol==="admin")adm=true;
-    if(S.user&&n===S.user.nombre)mio=c;usr.push({nombre:n,codigo:c,rol:rol,galpon:r.querySelector(".ug").value,sector:r.querySelector(".us").value})});
+    if(S.user&&n===S.user.nombre)mio=c;var ml=r.querySelector(".um").value.trim();if(ml&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ml)&&!badU)badU="El mail de "+n+" no parece válido.";
+    usr.push({nombre:n,codigo:c,rol:rol,galpon:r.querySelector(".ug").value,sector:r.querySelector(".us").value,mail:ml,veagenda:r.querySelector(".uv").checked?"SI":""})});
   if(!badU&&!adm)badU="Tiene que quedar al menos un usuario que administre.";
   if(!badU&&!mio)badU="No podés quitarte ni cambiarte el nombre a vos mismo desde acá.";
   if(badU){tabCfg("Usuarios");$("cErr").textContent=badU;return}
@@ -1015,7 +1105,7 @@ $("fgal").addEventListener("change",function(){S.gal=this.value;render()});
 document.querySelectorAll("[data-view]").forEach(function(b){b.addEventListener("click",function(){S.view=b.dataset.view;try{localStorage.setItem("pl-view2",S.view)}catch(e){}render()})});
 function move(n){
   if(S.view==="inst")S.anchor=addD(S.anchor,28*n);
-  else if(S.view==="mod")S.anchor=addD(S.anchor,7*n);
+  else if(S.view==="mod"||S.view==="mi")S.anchor=addD(S.anchor,7*n);
   else if(n>0)S.anchor=addD(dias5()[nD()-1],1);
   else{var d=dias5()[0],c=0;while(c<nD()){d=addD(d,-1);if(habil(d))c++}S.anchor=d}
   render();
@@ -1215,12 +1305,12 @@ var API="https://script.google.com/macros/s/AKfycbzJnFlUX3N9e7y2WsQWQVfbv9Q5Q2Yc
   if(q.has("u")){q.delete("u");var r=q.toString();history.replaceState(null,"",location.pathname+(r?"?"+r:"")+location.hash)}}catch(e){}return c})(),ROLES={admin:"administra",editor:"edita todo",encargado:"encargado",marcador:"marca terminado",lector:"solo ve"};
 try{STO=localStorage.getItem("pl-cod")||""}catch(e){}
 if(!CODE){CODE=STO;STO=""}
-try{var v=localStorage.getItem("pl-view2");if(v==="dia"||v==="semana"||v==="inst"||v==="persona"||v==="mod"||v==="ped")S.view=v;else if(window.innerWidth<700)S.view="dia"}catch(e){}
+try{var v=localStorage.getItem("pl-view2");if(v==="mi"||v==="dia"||v==="semana"||v==="inst"||v==="persona"||v==="mod"||v==="ped")S.view=v;else S.view="mi"}catch(e){S.view="mi"}
 db={collection:function(){return{doc:function(id){return{set:function(d){return api("tarea",{id:id||"",t:d})},delete:function(){return api("borrar",{id:id})}}}}}};
 var fallos=0;
 /* una lectura que salió antes de un cambio (o mientras otro está en curso) trae datos viejos: no se aplica,
    así un tilde no "se destilda" cuando coincide con la actualización automática */
-var REQ=0,ULT_CAMBIO=0,EN_CURSO=0,LECT={cargar:1,pdfs:1,pdf:1,historial:1};
+var REQ=0,ULT_CAMBIO=0,EN_CURSO=0,LECT={cargar:1,pdfs:1,pdf:1,historial:1,agenda:1};
 function api(a,d,quiet){var id=++REQ,cambio=!LECT[a];if(cambio){ULT_CAMBIO=id;EN_CURSO++}
   var fin=function(){if(cambio)EN_CURSO--};
   return fetch(API,{method:"POST",body:JSON.stringify({u:CODE,a:a,d:d||null,v:S.v})}).then(function(x){return x.json()}).then(function(r){fin();
@@ -1232,6 +1322,7 @@ function aplicar(D){
   S.user=D.user;S.v=D.v;S.url=location.origin+location.pathname;S.usuarios=D.usuarios||[];S.cfg=D.config;
   var m={},l=[];(D.clientes||[]).forEach(function(c){if(c.nombre&&c.c){m[slug(c.nombre)]=c.c;l.push({id:slug(c.nombre),nombre:c.nombre,c:c.c})}});
   l.sort(function(a,b){return a.nombre.localeCompare(b.nombre)});S.cols=m;S.clis=l;
+  S.mis=D.mis||[];
   S.todas=(D.tareas||[]).map(function(t){t.trabajo=t.cliente+(t.ref?": "+t.ref:"");return t}).filter(function(x){return x.id&&x.cliente});S.tareas=S.todas.filter(function(x){return x.desde});S.pedidos=D.pedidos||[];S.gente=D.gente||[];S.avisos=D.avisos||[];
   S.ro=S.user.rol==="lector";
   if(!S.ready){S.ready=true;S.gal=S.user.sector?"s:"+S.user.sector:String(S.user.galpon||"")}

@@ -4,7 +4,8 @@ var TABS={Tareas:['id','tipo','cliente','referencia','sector','quien','desde','h
   Avisos:['id','para','de','fecha','texto','pedido','leido'],
   Pedidos:['id','cliente','referencia','nota','carpeta','pdf','pdfnombre','modulos','procesos','creado','idsp'],
   Clientes:['id','nombre','color'],Sectores:['id','nombre','personas','galpon','avisar'],Config:['clave','valor'],
-  Feriados:['fecha'],Cierres:['nombre','desde','hasta'],Usuarios:['nombre','codigo','rol','galpon','sector']};
+  Feriados:['fecha'],Cierres:['nombre','desde','hasta'],Usuarios:['nombre','codigo','rol','galpon','sector','mail','veagenda'],
+  MisTareas:['id','usuario','fecha','texto','hecha','creada']};
 var SEED={"Clientes":[],"Sectores":[{"id":"diseno","nombre":"Diseño","personas":"","galpon":"1"},{"id":"corte","nombre":"Corte","personas":"","galpon":"1"},{"id":"filos","nombre":"Filos","personas":"","galpon":"1"},{"id":"cnc1","nombre":"CNC1","personas":"","galpon":"1"},{"id":"cnc2","nombre":"CNC2","personas":"","galpon":"1"},{"id":"lijado","nombre":"Lijado","personas":"","galpon":"1"},{"id":"pintura","nombre":"Pintura","personas":"","galpon":"1"},{"id":"regruesos-y-perchas","nombre":"Regruesos y perchas","personas":"","galpon":"1"},{"id":"madera-maciza","nombre":"Madera maciza","personas":"","galpon":"1"},{"id":"armado","nombre":"Armado","personas":"","galpon":"2"},{"id":"cc","nombre":"CC","personas":"","galpon":"2"},{"id":"enchapados","nombre":"Enchapados","personas":"","galpon":"1"}],"Config":[{"clave":"galpon_instalacion","valor":"1"}],"Feriados":[{"fecha":"2026-11-09"},{"fecha":"2026-11-23"},{"fecha":"2026-12-07"},{"fecha":"2026-12-08"},{"fecha":"2026-12-25"},{"fecha":"2027-01-01"},{"fecha":"2027-02-08"},{"fecha":"2027-02-09"},{"fecha":"2027-03-24"},{"fecha":"2027-03-26"},{"fecha":"2027-04-02"},{"fecha":"2027-05-01"},{"fecha":"2027-05-25"},{"fecha":"2027-06-21"},{"fecha":"2027-07-09"},{"fecha":"2027-08-16"},{"fecha":"2027-10-11"},{"fecha":"2027-11-20"},{"fecha":"2027-12-08"},{"fecha":"2027-12-25"}],"Cierres":[]};
 var PLANILLA='1YW9cMRJ2_MkRXAginqHhwIazTWZkeR3CNOdVhiqGEJI',SS_=null;
 function ss_(){return SS_||(SS_=SpreadsheetApp.openById(PLANILLA))}
@@ -87,7 +88,7 @@ function fechas_(t){return !t.desde?'sin fecha':t.desde===(t.hasta||t.desde)?t.d
 function datos_(u){
   var c=cfg_();
   return{
-    user:{nombre:u.nombre,rol:u.rol||'lector',galpon:u.galpon||'',sector:u.sector||''},v:ver_(),url:String(ScriptApp.getService().getUrl()||'').replace(/\/a\/(?:macros\/[^\/]+|[^\/]+\/macros)\//,'/macros/'),
+    user:{nombre:u.nombre,rol:u.rol||'lector',galpon:u.galpon||'',sector:u.sector||'',veagenda:si_(u.veagenda)?'SI':'',conMail:!!String(u.mail||'').trim()},v:ver_(),url:String(ScriptApp.getService().getUrl()||'').replace(/\/a\/(?:macros\/[^\/]+|[^\/]+\/macros)\//,'/macros/'),
     config:{sectores:leer_('Sectores').map(function(s){return{id:s.id,nombre:s.nombre,resp:s.personas||'',g:s.galpon||'',av:s.avisar||''}}),
       instaladores:c.instaladores||'',terceros:c.terceros||'',galponInst:c.galpon_instalacion||'',avisarInst:c.avisar_instalacion||'',sabados:String(c.sabados||''),
       personas:String(c.otras_personas||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x}),
@@ -96,7 +97,8 @@ function datos_(u){
     tareas:leer_('Tareas').map(function(t){return{id:t.id,tipo:t.tipo,cliente:t.cliente,ref:t.referencia||'',sector:t.sector||'',quien:t.quien||'',desde:t.desde,hasta:t.hasta||t.desde,conf:si_(t.confirmada),terc:si_(t.tercerizada),nota:t.nota||'',hecho:si_(t.hecha),mods:t.modulos||'',pedido:t.pedido||'',finEl:t.terminada_el||'',finPor:t.terminada_por||''}}),
     pedidos:leer_('Pedidos').map(function(p){var m=[];try{m=JSON.parse(p.modulos||'[]')}catch(e){}return{id:p.id,cliente:p.cliente,ref:p.referencia||'',nota:p.nota||'',carpeta:p.carpeta||'',pdf:p.pdf||'',pdfnombre:p.pdfnombre||'',modulos:m,procesos:String(p.procesos||'').split(',').filter(function(x){return x}),creado:p.creado||'',idsp:p.idsp||''}}),
     usuarios:u.rol==='admin'?leer_('Usuarios'):[],
-    gente:leer_('Usuarios').map(function(x){return{nombre:x.nombre,rol:x.rol||'',galpon:x.galpon||'',sector:x.sector||''}}),
+    gente:leer_('Usuarios').map(function(x){return{nombre:x.nombre,rol:x.rol||'',galpon:x.galpon||'',sector:x.sector||'',conMail:!!String(x.mail||'').trim()}}),
+    mis:misTareas_(u),
     avisos:leer_('Avisos').filter(function(a){return!si_(a.leido)&&String(a.para).toLowerCase()===String(u.nombre).toLowerCase()}).slice(-50)
   };
 }
@@ -208,7 +210,7 @@ function avisoTilde_(u,t,G,det){try{
     if(hit>=0){var tx=(txt_(v[hit][4])+' · '+det).slice(0,1000);sh.getRange(hit+2,head.indexOf('texto')+1,1,2).setNumberFormat('@').setValues([[tx,ped]]);sh.getRange(hit+2,head.indexOf('fecha')+1,1,1).setNumberFormat('@').setValues([[f]]);v[hit][4]=tx}
     else{var o={id:Utilities.getUuid().replace(/-/g,'').slice(0,10),para:p,de:u.nombre,fecha:f,texto:cab+det,pedido:ped,leido:''};escribirFila_(sh,'Avisos',0,o);v.push(head.map(function(h){return o[h]||''}))}});
 }catch(e){}}
-function autorizar(){Logger.log(base_().getName())}
+function autorizar(){Logger.log(base_().getName());Logger.log(CalendarApp.getDefaultCalendar().getName())}
 function borrarTarea_(u,d){
   var sh=ss_().getSheetByName('Tareas'),head=TABS.Tareas,row=buscar_(sh,String(d.id||''));if(!row)return;
   var prev={},v=sh.getRange(row,1,1,head.length).getValues()[0];head.forEach(function(h,i){prev[h]=txt_(v[i])});
@@ -239,6 +241,7 @@ function api_(req){
     if(a==='pdfs')return{ok:true,res:pdfs_(u,d)};
     if(a==='pdf')return{ok:true,res:pdf_(u,d)};
     if(a==='historial')return{ok:true,res:historial_(d)};
+    if(a==='agenda')return{ok:true,res:agenda_(u,d)};
     var lock=LockService.getScriptLock();lock.waitLock(20000);
     try{
       if(a==='tarea')guardarTarea_(u,d);
@@ -249,11 +252,15 @@ function api_(req){
       else if(a==='aplicarPdf')aplicarPdf_(u,d);
       else if(a==='avisar')avisar_(u,d);
       else if(a==='leido')leido_(u,d);
+      else if(a==='mitarea')guardarMiTarea_(u,d);
+      else if(a==='borrarMitarea')borrarMiTarea_(u,d);
+      else if(a==='reunion')var resR=reunion_(u,d);
       else if(a==='config'){if(u.rol!=='admin')throw new Error('permiso');guardarConfig_(d);
         var yo=String(d.mio||'').toLowerCase();u=leer_('Usuarios').filter(function(x){return String(x.codigo).toLowerCase()===yo})[0]||u}
       else throw new Error('Acción desconocida.');
       tocar_();
     }finally{lock.releaseLock()}
+    if(a==='reunion')return{ok:true,res:resR};
     if(d&&d.liviano)return{ok:true};/* el tilde no necesita devolver toda la planilla: la pantalla ya lo muestra */
     return{ok:true,datos:datos_(u)};
   }catch(e){var m=String((e&&e.message)||e);return{ok:false,err:m==='permiso'?'permiso':'error',msg:m}}
@@ -280,3 +287,46 @@ function api(req){return api_(req)}
 function doPost(e){var req={};try{req=JSON.parse(e.postData.contents)}catch(err){}
   return ContentService.createTextOutput(JSON.stringify(api_(req))).setMimeType(ContentService.MimeType.JSON)}
 function instalar(){var r=instalar_();Logger.log(r);return r}
+
+/* ---------- Mi día: tareas propias y reuniones (Google Calendar del dueño de la app) ---------- */
+/* Las tareas propias son privadas: cada usuario ve solo las suyas */
+function misTareas_(u){var lim=hoyMenos_(7);
+  return leer_('MisTareas').filter(function(t){return String(t.usuario).toLowerCase()===String(u.nombre).toLowerCase()&&(!si_(t.hecha)||String(t.fecha)>=lim)})
+    .map(function(t){return{id:t.id,fecha:t.fecha,texto:t.texto,hecha:si_(t.hecha)}})}
+function hoyMenos_(n){var d=new Date();d.setDate(d.getDate()-n);return Utilities.formatDate(d,ss_().getSpreadsheetTimeZone(),'yyyy-MM-dd')}
+function guardarMiTarea_(u,d){var sh=hoja_('MisTareas'),id=String(d.id||''),prev=id?filaDe_(sh,'MisTareas',id):null;
+  if(prev&&String(prev.usuario).toLowerCase()!==String(u.nombre).toLowerCase())throw new Error('permiso');
+  var tx=String(d.texto!=null?d.texto:(prev?prev.texto:'')).trim().slice(0,300);if(!tx)throw new Error('Escribí la tarea.');
+  var f=String(d.fecha!=null?d.fecha:(prev?prev.fecha:''));if(!/^\d{4}-\d\d-\d\d$/.test(f))throw new Error('Falta la fecha.');
+  var o={id:prev?prev.id:Utilities.getUuid().replace(/-/g,'').slice(0,10),usuario:u.nombre,fecha:f,texto:tx,
+    hecha:(d.hecha!=null?!!d.hecha:prev&&si_(prev.hecha))?'SI':'',creada:prev?prev.creada:ahora_()};
+  escribirFila_(sh,'MisTareas',prev?prev._row:0,o)}
+function borrarMiTarea_(u,d){var sh=hoja_('MisTareas'),p=filaDe_(sh,'MisTareas',String(d.id||''));if(!p)return;
+  if(String(p.usuario).toLowerCase()!==String(u.nombre).toLowerCase())throw new Error('permiso');sh.deleteRow(p._row)}
+
+/* ¿ve la agenda completa del dueño? el administrador y quien tenga "ve agenda" (p. ej. la socia) */
+function veAgenda_(u){return u.rol==='admin'||si_(u.veagenda)}
+function mailsUsuarios_(){var m={};leer_('Usuarios').forEach(function(x){var e=String(x.mail||'').trim().toLowerCase();if(e)m[e]=x.nombre});return m}
+/* reuniones entre dos fechas: todas para quien ve la agenda; para el resto, solo aquellas a las que está invitado */
+function agenda_(u,d){var tz=ss_().getSpreadsheetTimeZone(),de=String(d.desde||''),ha=String(d.hasta||'');
+  if(!/^\d{4}-\d\d-\d\d$/.test(de)||!/^\d{4}-\d\d-\d\d$/.test(ha))throw new Error('Fechas inválidas.');
+  var a=Utilities.parseDate(de+' 00:00',tz,'yyyy-MM-dd HH:mm'),b=Utilities.parseDate(ha+' 23:59',tz,'yyyy-MM-dd HH:mm');
+  if(b-a>45*864e5)throw new Error('Rango demasiado largo.');
+  var todo=veAgenda_(u),yo=String(u.mail||'').trim().toLowerCase(),nom=mailsUsuarios_(),f=function(x){return Utilities.formatDate(x,tz,'yyyy-MM-dd HH:mm')};
+  if(!todo&&!yo)return{eventos:[],sinMail:true};
+  var ev=CalendarApp.getDefaultCalendar().getEvents(a,b).map(function(e){
+    var gs=e.getGuestList().map(function(g){return String(g.getEmail()).toLowerCase()});
+    return{id:e.getId(),titulo:e.getTitle(),inicio:f(e.getStartTime()),fin:f(e.getEndTime()),todoDia:e.isAllDayEvent(),lugar:e.getLocation()||'',
+      invitados:gs.map(function(m){return nom[m]||m}),gs:gs}}).filter(function(e){return todo||e.gs.indexOf(yo)>=0});
+  ev.forEach(function(e){if(!todo)e.invitados=e.invitados.filter(function(n){return n.indexOf('@')<0});delete e.gs});
+  return{eventos:ev,todo:todo}}
+/* agenda una reunión en el calendario del dueño e invita por mail a los usuarios elegidos */
+function reunion_(u,d){if(!veAgenda_(u))throw new Error('permiso');
+  var tz=ss_().getSpreadsheetTimeZone(),t=String(d.titulo||'').trim().slice(0,200);if(!t)throw new Error('Poné un título.');
+  if(!/^\d{4}-\d\d-\d\d$/.test(String(d.fecha||''))||!/^\d\d:\d\d$/.test(String(d.hora||'')))throw new Error('Falta fecha u hora.');
+  var ini=Utilities.parseDate(d.fecha+' '+d.hora,tz,'yyyy-MM-dd HH:mm'),dur=Math.max(15,Math.min(480,+d.dur||60)),fin=new Date(ini.getTime()+dur*6e4);
+  var us={};leer_('Usuarios').forEach(function(x){us[String(x.nombre).toLowerCase()]=x});
+  var mails=[],sin=[];(d.invitados||[]).forEach(function(n){var x=us[String(n).toLowerCase()];var m=x&&String(x.mail||'').trim();if(m)mails.push(m);else sin.push(n)});
+  var e=CalendarApp.getDefaultCalendar().createEvent(t,ini,fin,{description:String(d.nota||'').slice(0,2000),guests:mails.join(','),sendInvites:true});
+  log_(u,'reunión',{},t+' · '+d.fecha+' '+d.hora+' · '+((d.invitados||[]).join(', ')||'sin invitados'));
+  return{id:e.getId(),sinMail:sin}}

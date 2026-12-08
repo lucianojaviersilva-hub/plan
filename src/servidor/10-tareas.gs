@@ -31,7 +31,7 @@ function fechas_(t){return !t.desde?'sin fecha':t.desde===(t.hasta||t.desde)?t.d
 function datos_(u){
   var c=cfg_();
   return{
-    user:{nombre:u.nombre,rol:u.rol||'lector',galpon:u.galpon||'',sector:u.sector||''},v:ver_(),url:String(ScriptApp.getService().getUrl()||'').replace(/\/a\/(?:macros\/[^\/]+|[^\/]+\/macros)\//,'/macros/'),
+    user:{nombre:u.nombre,rol:u.rol||'lector',galpon:u.galpon||'',sector:u.sector||'',veagenda:si_(u.veagenda)?'SI':'',conMail:!!String(u.mail||'').trim()},v:ver_(),url:String(ScriptApp.getService().getUrl()||'').replace(/\/a\/(?:macros\/[^\/]+|[^\/]+\/macros)\//,'/macros/'),
     config:{sectores:leer_('Sectores').map(function(s){return{id:s.id,nombre:s.nombre,resp:s.personas||'',g:s.galpon||'',av:s.avisar||''}}),
       instaladores:c.instaladores||'',terceros:c.terceros||'',galponInst:c.galpon_instalacion||'',avisarInst:c.avisar_instalacion||'',sabados:String(c.sabados||''),
       personas:String(c.otras_personas||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x}),
@@ -40,7 +40,8 @@ function datos_(u){
     tareas:leer_('Tareas').map(function(t){return{id:t.id,tipo:t.tipo,cliente:t.cliente,ref:t.referencia||'',sector:t.sector||'',quien:t.quien||'',desde:t.desde,hasta:t.hasta||t.desde,conf:si_(t.confirmada),terc:si_(t.tercerizada),nota:t.nota||'',hecho:si_(t.hecha),mods:t.modulos||'',pedido:t.pedido||'',finEl:t.terminada_el||'',finPor:t.terminada_por||''}}),
     pedidos:leer_('Pedidos').map(function(p){var m=[];try{m=JSON.parse(p.modulos||'[]')}catch(e){}return{id:p.id,cliente:p.cliente,ref:p.referencia||'',nota:p.nota||'',carpeta:p.carpeta||'',pdf:p.pdf||'',pdfnombre:p.pdfnombre||'',modulos:m,procesos:String(p.procesos||'').split(',').filter(function(x){return x}),creado:p.creado||'',idsp:p.idsp||''}}),
     usuarios:u.rol==='admin'?leer_('Usuarios'):[],
-    gente:leer_('Usuarios').map(function(x){return{nombre:x.nombre,rol:x.rol||'',galpon:x.galpon||'',sector:x.sector||''}}),
+    gente:leer_('Usuarios').map(function(x){return{nombre:x.nombre,rol:x.rol||'',galpon:x.galpon||'',sector:x.sector||'',conMail:!!String(x.mail||'').trim()}}),
+    mis:misTareas_(u),
     avisos:leer_('Avisos').filter(function(a){return!si_(a.leido)&&String(a.para).toLowerCase()===String(u.nombre).toLowerCase()}).slice(-50)
   };
 }

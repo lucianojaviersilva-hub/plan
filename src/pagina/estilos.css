@@ -111,6 +111,19 @@ dialog#pdlg,dialog#ldlg{width:min(1000px,calc(100vw - 32px))}
 #ldlg select{width:auto;max-width:100%}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
 @media (max-width:640px){.pgrid{grid-template-columns:1fr}}
+.mi-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.mi-add{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 420px}.mi-add #miTx{flex:1 1 220px}.mi-add #miF{flex:0 0 auto;width:auto}
+.mi-msg{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.mi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.mi-dia{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);min-width:0}.mi-dia.hoy{border-color:var(--accent,#1f5f6b);box-shadow:0 0 0 1px var(--accent,#1f5f6b)}.mi-dia.fer{opacity:.75}
+.mi-dia h3{margin:0 0 6px;font-size:14px}.mi-dia h3 span{font-weight:400;color:var(--muted)}
+.mi-atr{margin-bottom:10px;border-color:#e3a39b;background:#fdf3f2}
+.mi-sub{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin:8px 0 3px}
+.mi-it{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13.5px;line-height:1.35}.mi-it.ok .mi-tx{text-decoration:line-through;color:var(--muted)}
+.mi-it .hx{flex:0 0 auto;margin-top:1px}.mi-tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.mi-hr{flex:0 0 auto;font-variant-numeric:tabular-nums;color:var(--muted);min-width:74px}
+.mi-it.ev{border-left:3px solid #3b7dd8;padding-left:7px}.mi-x{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 2px;font-size:13px}.mi-x:hover{color:#c0392b}
+.mi-vac{font-size:12.5px;color:var(--muted)}
+#rdlg{width:min(620px,calc(100vw - 32px))}.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.tog[disabled]{opacity:.5;cursor:not-allowed}
+.urow .uva{display:flex;gap:4px;align-items:center;font-size:13px;white-space:nowrap}
 .psec{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line)}
 .psec h3{margin:0 0 8px;font-size:15px}
 .bar2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}

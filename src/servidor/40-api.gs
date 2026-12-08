@@ -28,6 +28,7 @@ function api_(req){
     if(a==='pdfs')return{ok:true,res:pdfs_(u,d)};
     if(a==='pdf')return{ok:true,res:pdf_(u,d)};
     if(a==='historial')return{ok:true,res:historial_(d)};
+    if(a==='agenda')return{ok:true,res:agenda_(u,d)};
     var lock=LockService.getScriptLock();lock.waitLock(20000);
     try{
       if(a==='tarea')guardarTarea_(u,d);
@@ -38,11 +39,15 @@ function api_(req){
       else if(a==='aplicarPdf')aplicarPdf_(u,d);
       else if(a==='avisar')avisar_(u,d);
       else if(a==='leido')leido_(u,d);
+      else if(a==='mitarea')guardarMiTarea_(u,d);
+      else if(a==='borrarMitarea')borrarMiTarea_(u,d);
+      else if(a==='reunion')var resR=reunion_(u,d);
       else if(a==='config'){if(u.rol!=='admin')throw new Error('permiso');guardarConfig_(d);
         var yo=String(d.mio||'').toLowerCase();u=leer_('Usuarios').filter(function(x){return String(x.codigo).toLowerCase()===yo})[0]||u}
       else throw new Error('Acción desconocida.');
       tocar_();
     }finally{lock.releaseLock()}
+    if(a==='reunion')return{ok:true,res:resR};
     if(d&&d.liviano)return{ok:true};/* el tilde no necesita devolver toda la planilla: la pantalla ya lo muestra */
     return{ok:true,datos:datos_(u)};
   }catch(e){var m=String((e&&e.message)||e);return{ok:false,err:m==='permiso'?'permiso':'error',msg:m}}
